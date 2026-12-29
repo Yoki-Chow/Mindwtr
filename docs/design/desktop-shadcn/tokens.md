@@ -39,7 +39,7 @@ Every color token is an HSL channel triplet (`217 91% 50%`), never a resolved co
 | Brand | `--accent`, `--accent-foreground` | `bg-accent`, `text-accent-foreground` | Hover rows, pressed toolbar toggle, selected segment | `accent`, `accent-foreground` |
 | Brand | `--secondary`, `--secondary-foreground` | `bg-secondary`, `text-secondary-foreground` | Secondary buttons | `secondary`, `secondary-foreground` |
 | Feedback | `--destructive`, `--destructive-foreground` | `bg-destructive`, `text-destructive-foreground` | Delete, purge, errors | `destructive`, `destructive-foreground` |
-| Feedback | `--success`, `--warning`, `--info` (each with `-foreground`) | no Tailwind mapping; used through `hsl(var(--x))` | Toasts, due-date text (`warning`), sync status | extend shadcn with `success`, `warning`, `info` |
+| Feedback | `--success`, `--warning`, `--info` (each with `-foreground`) | `bg-success`, `text-success-foreground`, and the same for `warning`, `info` | Toasts, due-date text (`warning`), sync status | extend shadcn with `success`, `warning`, `info` |
 | Focus | `--ring` | `ring-ring` | 2 px focus ring on controls | `ring` |
 | Focus | `--focus-star`, `--focus-star-outline` | no mapping | Star icon, Today's Focus bar | Mindwtr only |
 | Status pill | `--status-inbox`, `--status-next`, `--status-waiting`, `--status-someday`, `--status-reference`, `--status-done` | `bg-status-<id>` exists but is unused; `lib/status-colors.ts` uses `hsl(var(--status-<id>) / 0.14)` | Task status pills | Badge variants |
@@ -74,7 +74,7 @@ Rules:
 
 - Stay on Tailwind 3 with the existing `hsl(var(--x))` theme; the shadcn registry serves Tailwind 3 variants when `components.json` points at `tailwind.config.js`.
 - `components.json`: style `new-york`, `tsx`, `rsc: false`, alias `@/` (already mapped in `tsconfig.json` and `vite.config.ts`), `css: src/index.css`, `cssVariables: true`, base color irrelevant because every variable is already defined.
-- Add to `tailwind.config.js`: `status-archived`, the `success`, `warning`, `info` pairs, and the `tailwindcss-animate` plugin shadcn components import.
+- Add to `tailwind.config.js`: `status-archived`, the shadcn `borderRadius` overrides on `--radius`, and the `tailwindcss-animate` plugin shadcn components import. `success`, `warning`, `info`, and their `-foreground` pairs are already mapped there (lines 28 to 35). The step-by-step changes and the `components.json` values are in `implementation.md` section 2.
 - Move the token blocks out of `index.css` into `src/tokens.css` in channel form and `@import` it, so `index.css` keeps only base rules and component layers. The `tokens.css` here is the design-facing mirror of that file.
 
 ### 2.4 Themes
