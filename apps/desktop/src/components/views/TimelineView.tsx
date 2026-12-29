@@ -1,5 +1,5 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -1223,21 +1223,27 @@ export function TimelineView() {
                                 {hasStatusFilter && <span className="text-muted-foreground">{statuses.length}</span>}
                                 <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
-                            {statusFilterOpen && createPortal(
-                                <div
-                                    ref={statusPanelRef}
-                                    id={statusPanelId}
-                                    role="dialog"
-                                    aria-label={statusFilterLabel}
-                                    style={{ ...fixedDropdownStyle, width: 180, maxHeight: listMaxHeight }}
-                                    className="z-50 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg"
-                                    onBlur={(event) => {
-                                        const target = event.relatedTarget as Node | null;
-                                        if (target && !event.currentTarget.contains(target) && !statusFilterRef.current?.contains(target)) {
-                                            setStatusFilterOpen(false);
-                                        }
-                                    }}
-                                >
+                            {statusFilterOpen && (
+                                <DialogPrimitive.Root modal={false} open onOpenChange={() => undefined}>
+                                    <DialogPrimitive.Portal>
+                                        <DialogPrimitive.Content
+                                            ref={statusPanelRef}
+                                            id={statusPanelId}
+                                            aria-label={statusFilterLabel}
+                                            tabIndex={-1}
+                                            style={{ ...fixedDropdownStyle, width: 180, maxHeight: listMaxHeight }}
+                                            className="z-50 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg"
+                                            onEscapeKeyDown={(event) => event.preventDefault()}
+                                            onInteractOutside={(event) => event.preventDefault()}
+                                            onFocusOutside={(event) => event.preventDefault()}
+                                            onOpenAutoFocus={(event) => event.preventDefault()}
+                                            onBlur={(event) => {
+                                                const target = event.relatedTarget as Node | null;
+                                                if (target && !event.currentTarget.contains(target) && !statusFilterRef.current?.contains(target)) {
+                                                    setStatusFilterOpen(false);
+                                                }
+                                            }}
+                                        >
                                     {TIMELINE_STATUSES.map((status) => {
                                         const Icon = TASK_STATUS_ICONS[status];
                                         return (
@@ -1264,7 +1270,9 @@ export function TimelineView() {
                                     >
                                         {t('common.reset')}
                                     </button>
-                                </div>, document.body,
+                                </DialogPrimitive.Content>
+                                    </DialogPrimitive.Portal>
+                                </DialogPrimitive.Root>
                             )}
                         </div>
                         {todayVisible && (
