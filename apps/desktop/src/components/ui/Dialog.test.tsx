@@ -32,8 +32,11 @@ const renderDialog = (props: Partial<DialogProps> = {}) => {
     return { ...utils, onClose };
 };
 
-const clickBackdrop = (backdrop: HTMLElement) => {
-    fireEvent.mouseDown(backdrop);
+const clickBackdrop = async (backdrop: HTMLElement) => {
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    fireEvent.pointerDown(backdrop);
     fireEvent.click(backdrop);
 };
 
@@ -66,9 +69,9 @@ describe.each(VARIANTS)('Dialog ($name)', ({ props }) => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('closes on a backdrop click', () => {
+    it('closes on a backdrop click', async () => {
         const { onClose } = renderDialog(props);
-        clickBackdrop(getBackdrop());
+        await clickBackdrop(getBackdrop());
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
@@ -320,25 +323,28 @@ describe('Dialog', () => {
         const { onClose } = renderDialog();
         const backdrop = getBackdrop();
 
-        fireEvent.mouseDown(screen.getByRole('button', { name: 'First' }));
+        fireEvent.pointerDown(screen.getByRole('button', { name: 'First' }));
         fireEvent.click(backdrop);
 
         expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('ignores the second click of a double click that opened the dialog', () => {
+    it('ignores the second click of a double click that opened the dialog', async () => {
         const { onClose } = renderDialog();
         const backdrop = getBackdrop();
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
 
-        fireEvent.mouseDown(backdrop, { detail: 2 });
+        fireEvent.pointerDown(backdrop, { detail: 2 });
         fireEvent.click(backdrop, { detail: 2 });
 
         expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('keeps the backdrop inert when closeOnBackdrop is off', () => {
+    it('keeps the backdrop inert when closeOnBackdrop is off', async () => {
         const { onClose } = renderDialog({ closeOnBackdrop: false });
-        clickBackdrop(getBackdrop());
+        await clickBackdrop(getBackdrop());
         expect(onClose).not.toHaveBeenCalled();
     });
 

@@ -1,5 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
@@ -35,6 +35,16 @@ export type DialogProps = {
     children: ReactNode;
 };
 
+function proxyKeyEvent(event: globalThis.KeyboardEvent, panelNode: HTMLElement | null): KeyboardEvent<HTMLDivElement> {
+    return new Proxy(event, {
+        get(target, property, receiver) {
+            if (property === 'currentTarget') return panelNode ?? Reflect.get(target, property, receiver);
+            const value = Reflect.get(target, property, receiver);
+            return typeof value === 'function' ? value.bind(target) : value;
+        },
+    }) as unknown as KeyboardEvent<HTMLDivElement>;
+}
+
 
 export function Dialog({
     onClose,
@@ -52,9 +62,8 @@ export function Dialog({
 }: DialogProps) {
     const fallbackPanelRef = useRef<HTMLDivElement | null>(null);
     const panel = panelRef ?? fallbackPanelRef;
+    const didMountFocusRef = useRef(false);
 
-
-    const pressStartedOnBackdrop = useRef(false);
     const returnFocusTarget = useRef<HTMLElement | null | undefined>(undefined);
     if (returnFocusTarget.current === undefined) {
         returnFocusTarget.current = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
@@ -62,13 +71,18 @@ export function Dialog({
             : null;
     }
 
+    const handlePanelRef = useCallback((node: HTMLDivElement | null) => {
+        panel.current = node;
+        if (node && !didMountFocusRef.current) {
+            didMountFocusRef.current = true;
+            if (!node.contains(document.activeElement)) {
+                node.focus();
+            }
+        }
+    }, [panel]);
+
     useEffect(() => {
         const mountedPanel = panel.current;
-
-
-        if (!mountedPanel?.contains(document.activeElement)) {
-            mountedPanel?.focus();
-        }
         return () => {
 
 
@@ -79,17 +93,32 @@ export function Dialog({
         };
     }, [panel]);
 
+    const latestPropsRef = useRef({ onKeyDown, closeOnEscape });
+    latestPropsRef.current = { onKeyDown, closeOnEscape };
+
+    const handleEscapeKeyDown = (event: globalThis.KeyboardEvent) => {
+        if (isImeComposing(event)) {
+            event.preventDefault();
+            return;
+        }
+        const { onKeyDown: userKeyDown, closeOnEscape: closable } = latestPropsRef.current;
+        if (userKeyDown) {
+            userKeyDown(proxyKeyEvent(event, panel.current));
+            if (event.defaultPrevented) return;
+        }
+        if (!closable) {
+            event.preventDefault();
+            return;
+        }
+    };
+
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (isImeComposing(event)) return;
+        if (event.key === 'Escape') return;
+
         onKeyDown?.(event);
 
         if (event.defaultPrevented) return;
-
-        if (closeOnEscape && event.key === 'Escape') {
-            event.preventDefault();
-            onClose();
-            return;
-        }
         if (event.key !== 'Tab') return;
 
         const focusable = getDialogFocusableElements(panel.current);
@@ -112,48 +141,52 @@ export function Dialog({
         }
     };
 
-    const dialog = (
-        <div
-            role="presentation"
-            className={cn(
-                'fixed inset-0 z-50 flex justify-center bg-black/50',
-                placement === 'center' ? 'items-center' : 'items-start',
-                overlayClassName,
-            )}
-            onMouseDown={(event: MouseEvent<HTMLDivElement>) => {
-                pressStartedOnBackdrop.current = event.target === event.currentTarget;
-            }}
-            onClick={(event: MouseEvent<HTMLDivElement>) => {
-                if (!closeOnBackdrop || event.detail > 1) return;
-                if (event.target !== event.currentTarget) return;
-                if (!pressStartedOnBackdrop.current) return;
-                pressStartedOnBackdrop.current = false;
-                onClose();
+    return (
+        <DialogPrimitive.Root
+            modal={false}
+            open
+            onOpenChange={(open) => {
+                if (!open) onClose();
             }}
         >
-            <div
-                ref={panel}
-                role="dialog"
-                aria-modal="true"
-
-
-                tabIndex={-1}
-                aria-label={label}
-                aria-labelledby={labelledBy}
-                aria-describedby={describedBy}
-                className={cn(
-                    'flex w-full max-w-md max-h-[85vh] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl',
-                    panelClassName,
-                )}
-                onKeyDown={handleKeyDown}
-            >
-                <TaskEditorPaneContext.Provider value={false}>{children}</TaskEditorPaneContext.Provider>
-            </div>
-        </div>
+            <DialogPrimitive.Portal>
+                <div
+                    role="presentation"
+                    className={cn(
+                        'fixed inset-0 z-50 flex justify-center bg-black/50',
+                        placement === 'center' ? 'items-center' : 'items-start',
+                        overlayClassName,
+                    )}
+                >
+                    <DialogPrimitive.Content
+                        ref={handlePanelRef}
+                        tabIndex={-1}
+                        aria-modal="true"
+                        aria-labelledby={labelledBy}
+                        aria-describedby={describedBy}
+                        className={cn(
+                            'flex w-full max-w-md max-h-[85vh] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl',
+                            panelClassName,
+                        )}
+                        onKeyDown={handleKeyDown}
+                        onEscapeKeyDown={handleEscapeKeyDown}
+                        onFocusOutside={(event) => event.preventDefault()}
+                        onInteractOutside={(event) => {
+                            const originalEvent = event.detail.originalEvent;
+                            if (!closeOnBackdrop
+                                || (originalEvent instanceof PointerEvent && originalEvent.detail > 1)) {
+                                event.preventDefault();
+                            }
+                        }}
+                        onOpenAutoFocus={(event) => event.preventDefault()}
+                    >
+                        {label ? <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title> : null}
+                        <TaskEditorPaneContext.Provider value={false}>{children}</TaskEditorPaneContext.Provider>
+                    </DialogPrimitive.Content>
+                </div>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
     );
-
-    if (typeof document === 'undefined') return dialog;
-    return createPortal(dialog, document.body);
 }
 
 type DialogSectionProps = {
