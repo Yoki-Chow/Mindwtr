@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useLanguage } from '../contexts/language-context';
 import {
     applyNativeEngage,
@@ -170,39 +170,45 @@ export function AppLockGate() {
     }, [enabled]);
 
     if (!locked) return null;
-    return createPortal(
-        <div
-            ref={overlayRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="app-lock-title"
-            tabIndex={-1}
-            data-testid="app-lock-screen"
-            data-app-lock-screen=""
-            className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-background text-foreground outline-none"
-            style={{ zIndex: 2147483647 }}
-        >
-            <img src="/logo.png" alt="" className="h-14 w-14 rounded-xl" />
-            <h1 id="app-lock-title" className="text-lg font-semibold">{t('appLock.title')}</h1>
-            <button
-                type="button"
-                onClick={() => void unlock()}
-                disabled={authInFlight}
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-            >
-                {authInFlight ? t('appLock.authenticating') : t('appLock.unlock')}
-            </button>
-            <p role="status" className="min-h-5 text-sm text-muted-foreground">{message ?? ''}</p>
-            {checkUnavailable && (
-                <button
-                    type="button"
-                    onClick={() => void turnOff()}
-                    className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/60"
+    return (
+        <DialogPrimitive.Root modal={false} open onOpenChange={() => undefined}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Content
+                    ref={overlayRef}
+                    aria-modal="true"
+                    aria-labelledby="app-lock-title"
+                    tabIndex={-1}
+                    data-testid="app-lock-screen"
+                    data-app-lock-screen=""
+                    className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-background text-foreground outline-none"
+                    style={{ zIndex: 2147483647 }}
+                    onEscapeKeyDown={(event) => event.preventDefault()}
+                    onInteractOutside={(event) => event.preventDefault()}
+                    onFocusOutside={(event) => event.preventDefault()}
+                    onOpenAutoFocus={(event) => event.preventDefault()}
                 >
-                    {t('appLock.turnOff')}
-                </button>
-            )}
-        </div>,
-        document.body,
+                    <img src="/logo.png" alt="" className="h-14 w-14 rounded-xl" />
+                    <h1 id="app-lock-title" className="text-lg font-semibold">{t('appLock.title')}</h1>
+                    <button
+                        type="button"
+                        onClick={() => void unlock()}
+                        disabled={authInFlight}
+                        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                    >
+                        {authInFlight ? t('appLock.authenticating') : t('appLock.unlock')}
+                    </button>
+                    <p role="status" className="min-h-5 text-sm text-muted-foreground">{message ?? ''}</p>
+                    {checkUnavailable && (
+                        <button
+                            type="button"
+                            onClick={() => void turnOff()}
+                            className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/60"
+                        >
+                            {t('appLock.turnOff')}
+                        </button>
+                    )}
+                </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
     );
 }
