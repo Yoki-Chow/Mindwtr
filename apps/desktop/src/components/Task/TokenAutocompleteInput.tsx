@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FocusEventHandler, KeyboardEventHandler, RefObject } from 'react';
 import { formatTaskTokenInput, getTaskTokenInputSegments } from '@mindwtr/core';
 
+import { useEscapeBarrier } from '../ui/Dialog';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import {
@@ -100,6 +101,7 @@ export function TokenAutocompleteInput({
         [prefix, segment, suggestions],
     );
     const hasOptions = segment && options.length > 0;
+    useEscapeBarrier(Boolean(hasOptions));
     const activeDescendantId = hasOptions && selectedIndex >= 0
         ? `${listboxId}-option-${selectedIndex}`
         : undefined;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, createContext, useContext, useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 
 import { cn } from '../../lib/utils';
@@ -6,6 +6,22 @@ import { isImeComposing } from '../../lib/ime';
 import { TaskEditorPaneContext } from '../Task/task-editor-pane-context';
 
 const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+type EscapeBarrierRegistry = {
+    register: () => void;
+    unregister: () => void;
+};
+
+const EscapeBarrierContext = createContext<EscapeBarrierRegistry>({ register: () => undefined, unregister: () => undefined });
+
+export function useEscapeBarrier(active: boolean): void {
+    const { register, unregister } = useContext(EscapeBarrierContext);
+    useEffect(() => {
+        if (!active) return;
+        register();
+        return () => unregister();
+    }, [active, register, unregister]);
+}
 
 
 export function getDialogFocusableElements(root: HTMLElement | null): HTMLElement[] {
@@ -96,8 +112,18 @@ export function Dialog({
     const latestPropsRef = useRef({ onKeyDown, closeOnEscape });
     latestPropsRef.current = { onKeyDown, closeOnEscape };
 
+    const barrierCountRef = useRef(0);
+    const barrier = useMemo(() => ({
+        register: () => { barrierCountRef.current += 1; },
+        unregister: () => { barrierCountRef.current -= 1; },
+    }), []);
+
     const handleEscapeKeyDown = (event: globalThis.KeyboardEvent) => {
         if (isImeComposing(event)) {
+            event.preventDefault();
+            return;
+        }
+        if (barrierCountRef.current > 0) {
             event.preventDefault();
             return;
         }
@@ -162,8 +188,8 @@ export function Dialog({
                         ref={handlePanelRef}
                         tabIndex={-1}
                         aria-modal="true"
-                        aria-labelledby={labelledBy}
-                        aria-describedby={describedBy}
+                        {...(labelledBy ? { 'aria-labelledby': labelledBy } : {})}
+                        {...(describedBy ? { 'aria-describedby': describedBy } : {})}
                         className={cn(
                             'flex w-full max-w-md max-h-[85vh] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl',
                             panelClassName,
@@ -181,7 +207,9 @@ export function Dialog({
                         onOpenAutoFocus={(event) => event.preventDefault()}
                     >
                         {label ? <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title> : null}
-                        <TaskEditorPaneContext.Provider value={false}>{children}</TaskEditorPaneContext.Provider>
+                        <EscapeBarrierContext.Provider value={barrier}>
+                            <TaskEditorPaneContext.Provider value={false}>{children}</TaskEditorPaneContext.Provider>
+                        </EscapeBarrierContext.Provider>
                     </DialogPrimitive.Content>
                 </div>
             </DialogPrimitive.Portal>

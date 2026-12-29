@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { Area, Project } from '@mindwtr/core';
 
 import { useLanguage } from '../../../contexts/language-context';
+import { useEscapeBarrier } from '../../ui/Dialog';
 import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import { isImeComposing } from '../../../lib/ime';
 import { cn } from '../../../lib/utils';
@@ -24,6 +25,7 @@ export function ReviewProjectMenu({ project, areas, onRename, onMoveToSomeday, o
     const triggerRef = useRef<HTMLButtonElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);
     const [open, setOpen] = useState(false);
+    useEscapeBarrier(open);
     const [menuStyle, setMenuStyle] = useState<CSSProperties>({ position: 'fixed', top: 0, left: 0 });
     const currentAreaId = areas.some((area) => area.id === project.areaId) ? project.areaId : undefined;
 
