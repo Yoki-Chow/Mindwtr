@@ -39,11 +39,17 @@ export default {
                 "status-someday": "hsl(var(--status-someday))",
                 "status-reference": "hsl(var(--status-reference))",
                 "status-done": "hsl(var(--status-done))",
+                "status-archived": "hsl(var(--status-archived))",
                 border: "hsl(var(--border))",
                 input: "hsl(var(--input))",
                 ring: "hsl(var(--ring))",
             },
+            borderRadius: {
+                lg: 'var(--radius)',
+                md: 'calc(var(--radius) - 2px)',
+                sm: 'calc(var(--radius) - 4px)',
+            },
         },
     },
-    plugins: [],
+    plugins: [require('tailwindcss-animate')],
 }
