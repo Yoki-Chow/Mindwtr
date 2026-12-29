@@ -79,6 +79,7 @@ export function Dialog({
     const fallbackPanelRef = useRef<HTMLDivElement | null>(null);
     const panel = panelRef ?? fallbackPanelRef;
     const didMountFocusRef = useRef(false);
+    const openedAtRef = useRef(0);
 
     const returnFocusTarget = useRef<HTMLElement | null | undefined>(undefined);
     if (returnFocusTarget.current === undefined) {
@@ -89,11 +90,14 @@ export function Dialog({
 
     const handlePanelRef = useCallback((node: HTMLDivElement | null) => {
         panel.current = node;
-        if (node && !didMountFocusRef.current) {
-            didMountFocusRef.current = true;
-            if (!node.contains(document.activeElement)) {
-                node.focus();
+        if (node) {
+            if (!didMountFocusRef.current) {
+                didMountFocusRef.current = true;
+                if (!node.contains(document.activeElement)) {
+                    node.focus();
+                }
             }
+            openedAtRef.current = Date.now();
         }
     }, [panel]);
 
@@ -202,7 +206,8 @@ export function Dialog({
                             const target = originalEvent.target instanceof Element ? originalEvent.target : null;
                             if (!closeOnBackdrop
                                 || (originalEvent instanceof PointerEvent && originalEvent.detail > 1)
-                                || target?.closest('[role="dialog"]')) {
+                                || target?.closest('[role="dialog"]')
+                                || Date.now() - openedAtRef.current < 250) {
                                 event.preventDefault();
                             }
                         }}
