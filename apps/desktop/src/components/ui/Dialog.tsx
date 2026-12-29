@@ -199,8 +199,10 @@ export function Dialog({
                         onFocusOutside={(event) => event.preventDefault()}
                         onInteractOutside={(event) => {
                             const originalEvent = event.detail.originalEvent;
+                            const target = originalEvent.target instanceof Element ? originalEvent.target : null;
                             if (!closeOnBackdrop
-                                || (originalEvent instanceof PointerEvent && originalEvent.detail > 1)) {
+                                || (originalEvent instanceof PointerEvent && originalEvent.detail > 1)
+                                || target?.closest('[role="dialog"]')) {
                                 event.preventDefault();
                             }
                         }}
