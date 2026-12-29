@@ -2,6 +2,8 @@ import { createRef } from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { buttonVariants } from '../shadcn/button';
+import { cn } from '../../lib/utils';
 import { Button } from './Button';
 
 describe('Button', () => {
@@ -51,5 +53,23 @@ describe('Button', () => {
         expect(button.className).toContain('bg-emerald-500');
 
         expect(button.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+    });
+
+    it('maps the primary variant to the shadcn default classes', () => {
+        const { getByRole } = render(<Button>Save</Button>);
+        const button = getByRole('button', { name: 'Save' });
+        expect(button.className).toBe(cn(buttonVariants({ variant: 'default', size: 'md' })));
+    });
+
+    it('puts the button classes on the child element when asChild is set', () => {
+        const { getByRole } = render(
+            <Button asChild variant="outline" size="sm">
+                <a href="#settings">Settings</a>
+            </Button>,
+        );
+        const link = getByRole('link', { name: 'Settings' });
+        expect(link.className).toContain('border-border');
+        expect(link.className).toContain('h-8');
+        expect(link.getAttribute('href')).toBe('#settings');
     });
 });

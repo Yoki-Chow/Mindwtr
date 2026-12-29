@@ -1,5 +1,8 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Slot } from '@radix-ui/react-slot';
 import { Loader2 } from 'lucide-react';
+import type { VariantProps } from 'class-variance-authority';
+import { buttonVariants } from '../shadcn/button';
 import { cn } from '../../lib/utils';
 
 export type ButtonVariant =
@@ -19,30 +22,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     fullWidth?: boolean;
     leadingIcon?: ReactNode;
     trailingIcon?: ReactNode;
+    asChild?: boolean;
 }
 
-const baseStyles =
-    'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors ' +
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
-    'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ' +
-    'whitespace-nowrap';
+type ShadcnVariant = NonNullable<VariantProps<typeof buttonVariants>['variant']>;
 
-const variantStyles: Record<ButtonVariant, string> = {
-    primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-    secondary: 'bg-muted text-foreground hover:bg-muted/80',
-    ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground',
-    outline: 'border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground',
-    destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-    'destructive-ghost': 'text-destructive hover:bg-destructive/10',
-};
-
-const sizeStyles: Record<ButtonSize, string> = {
-    xs: 'h-7 px-2 text-xs',
-    sm: 'h-8 px-2.5 text-xs',
-    md: 'h-9 px-3 text-sm',
-    lg: 'h-10 px-5 text-sm',
-    icon: 'h-9 w-9 p-0',
-    'icon-sm': 'h-7 w-7 p-0',
+const variantToShadcn: Record<ButtonVariant, ShadcnVariant> = {
+    primary: 'default',
+    secondary: 'secondary',
+    ghost: 'ghost',
+    outline: 'outline',
+    destructive: 'destructive',
+    'destructive-ghost': 'destructive-ghost',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -57,23 +48,32 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         children,
         disabled,
         type = 'button',
+        asChild = false,
         ...props
     },
     ref,
 ) {
+    const classes = cn(
+        buttonVariants({ variant: variantToShadcn[variant], size }),
+        fullWidth && 'w-full',
+        className,
+    );
+
+    if (asChild) {
+        return (
+            <Slot ref={ref} className={classes} {...props}>
+                {children}
+            </Slot>
+        );
+    }
+
     return (
         <button
             ref={ref}
             type={type}
             disabled={disabled || loading}
             aria-busy={loading || undefined}
-            className={cn(
-                baseStyles,
-                variantStyles[variant],
-                sizeStyles[size],
-                fullWidth && 'w-full',
-                className,
-            )}
+            className={classes}
             {...props}
         >
             {loading ? (
