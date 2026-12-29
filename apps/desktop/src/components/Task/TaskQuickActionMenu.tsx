@@ -10,6 +10,7 @@ import {
     type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
 import { Bell, Calendar, CalendarCheck, CalendarClock, Check, ChevronRight, Copy, CopyPlus, FileText, Flag, Folder, FolderPlus, Hash, ListChecks, ListPlus, Pencil, Repeat, SkipForward, Tag, Timer, Trash2, XCircle } from 'lucide-react';
 import {
     buildTaskMovePatch,
@@ -1340,9 +1341,14 @@ export function TaskQuickActionMenu({
             </div>
 
             {activePanel && (
-                <div
+                <DismissableLayer
                     ref={panelRef}
                     role="dialog"
+                    disableOutsidePointerEvents={false}
+                    onEscapeKeyDown={(event) => event.preventDefault()}
+                    onPointerDownOutside={(event) => event.preventDefault()}
+                    onFocusOutside={(event) => event.preventDefault()}
+                    onDismiss={() => undefined}
                     aria-label={
                         activePanel === 'startTime'
                             ? startLabel
@@ -1394,8 +1400,7 @@ export function TaskQuickActionMenu({
                     onPointerEnter={cancelHoverOpen}
                 >
                     {activePanel === 'copy' ? (
-                        <div className="space-y-1" role="menu" aria-label={copyMenuLabel}>
-                            {renderMenuAction({
+                        <div className="space-y-1" role="menu" aria-label={copyMenuLabel}>                            {renderMenuAction({
                                 icon: <Copy className="h-4 w-4" />,
                                 label: copyTitleLabel,
                                 hotkey: copyHotkeys.get('copy-title'),
@@ -1792,7 +1797,7 @@ export function TaskQuickActionMenu({
                             </div>
                         </div>
                     )}
-                </div>
+                </DismissableLayer>
             )}
         </>,
         document.body,

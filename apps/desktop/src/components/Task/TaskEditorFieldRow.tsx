@@ -9,6 +9,7 @@ import {
     type ReactNode,
 } from 'react';
 import { AlertCircle, ChevronRight, type LucideIcon } from 'lucide-react';
+import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
 import type { TaskEditorDisplayValue } from '@mindwtr/core';
 
 import { cn } from '../../lib/utils';
@@ -304,13 +305,18 @@ export function TaskEditorFieldRow({
             </button>
             {open && (
                 <ModalPortal>
-                    <div
+                    <DismissableLayer
                         ref={popoverRef}
                         id={popoverId}
                         role="dialog"
                         aria-label={label}
                         tabIndex={-1}
                         data-task-editor-popover={fieldId}
+                        disableOutsidePointerEvents={false}
+                        onEscapeKeyDown={(event) => event.preventDefault()}
+                        onPointerDownOutside={(event) => event.preventDefault()}
+                        onFocusOutside={(event) => event.preventDefault()}
+                        onDismiss={() => undefined}
                         onKeyDown={handlePopoverKeyDown}
                         onBlur={(event) => {
                             const next = event.relatedTarget;
@@ -333,7 +339,7 @@ export function TaskEditorFieldRow({
                         <EditorPopoverContext.Provider value>
                             {children}
                         </EditorPopoverContext.Provider>
-                    </div>
+                    </DismissableLayer>
                 </ModalPortal>
             )}
         </>

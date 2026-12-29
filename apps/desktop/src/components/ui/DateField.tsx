@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
+import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
 import {
     addCalendarMonths,
     formatCalendarInputDate,
@@ -548,10 +549,15 @@ export function DateField({
                 )}
             </div>
             {calendarVisible && (
-                <div
+                <DismissableLayer
                     ref={calendarRef}
                     role={calendarInline ? 'group' : 'dialog'}
                     aria-label={calendarAriaLabel}
+                    disableOutsidePointerEvents={false}
+                    onEscapeKeyDown={(event) => event.preventDefault()}
+                    onPointerDownOutside={(event) => event.preventDefault()}
+                    onFocusOutside={(event) => event.preventDefault()}
+                    onDismiss={() => undefined}
                     className={calendarInline
                         ? cn('flex rounded-md border border-border/70', menuCard && 'mt-2')
                         : 'fixed z-50 flex rounded-lg border border-border bg-popover text-popover-foreground shadow-lg'}
@@ -645,7 +651,7 @@ export function DateField({
                             );
                         })}
                     </div>
-                </div>
+                </DismissableLayer>
             )}
         </div>
     );
