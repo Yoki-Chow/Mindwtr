@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Area, Project } from '@mindwtr/core';
@@ -74,7 +74,7 @@ describe('ListBulkActions', () => {
         expect(getListBulkMoveStatusOptions('next')).not.toContain('archived');
     });
 
-    it('keeps the destination picker neutral and writes only after an explicit choice', () => {
+    it('keeps the destination picker neutral and writes only after an explicit choice', async () => {
         const onMoveToDestination = vi.fn();
         const onMoveToStatus = vi.fn();
         const projects = [{ id: 'project-1', title: 'Plan', status: 'active' }] as Project[];
@@ -105,7 +105,14 @@ describe('ListBulkActions', () => {
         expect(onMoveToDestination).not.toHaveBeenCalled();
         expect(queryByRole('listbox')).not.toBeInTheDocument();
         fireEvent.click(trigger);
-        fireEvent.mouseDown(document.body);
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
         expect(onMoveToDestination).not.toHaveBeenCalled();
         expect(queryByRole('listbox')).not.toBeInTheDocument();
 
