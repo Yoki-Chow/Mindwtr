@@ -114,7 +114,8 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
 
     return (
         <PopoverPrimitive.Root open={open} onOpenChange={setOpen} modal={false}>
-            <PopoverPrimitive.Trigger asChild ref={triggerRef}>
+            <div className={cn('relative', pill && 'inline-flex shrink-0', className, compact && !pill && 'min-w-0 max-w-[min(100%,16rem)]')}>
+                <PopoverPrimitive.Trigger asChild ref={triggerRef}>
                 <button
                     type="button"
                     role="combobox"
@@ -220,6 +221,7 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                     </div>
                 </PopoverPrimitive.Content>
             </PopoverPrimitive.Portal>
+            </div>
         </PopoverPrimitive.Root>
     );
 }
