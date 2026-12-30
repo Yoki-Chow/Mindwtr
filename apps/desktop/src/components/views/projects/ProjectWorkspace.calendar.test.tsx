@@ -36,7 +36,7 @@ async function open(change: Partial<Project> = {}, calendars = [feed]) {
 }
 
 const openMenu = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'More options: Launch' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More options: Launch' }));
     return within(screen.getByRole('menu'));
 };
 

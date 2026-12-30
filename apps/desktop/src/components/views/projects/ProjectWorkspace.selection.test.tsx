@@ -488,7 +488,7 @@ describe('ProjectWorkspace Select mode', () => {
         fireEvent.change(titleInput, { target: { value: 'Rewritten history' } });
         fireEvent.blur(titleInput);
         fireEvent.blur(notesInput, { target: { value: 'Changed notes' } });
-        fireEvent.click(getByRole('button', { name: 'More options: Planning' }));
+        fireEvent.pointerDown(getByRole('button', { name: 'More options: Planning' }));
         fireEvent.click(getByRole('menuitem', { name: 'Section notes' }));
         expect(queryByPlaceholderText('projects.sectionNotesPlaceholder')).not.toBeInTheDocument();
 
@@ -508,7 +508,7 @@ describe('ProjectWorkspace Select mode', () => {
         const labels = () => Array.from(perSection.container.querySelectorAll('[data-section-flow-label]'))
             .map((node) => node.textContent);
         expect(labels()).toEqual(['Sequential', 'Parallel']);
-        fireEvent.click(perSection.getByRole('button', { name: 'More options: Prep' }));
+        fireEvent.pointerDown(perSection.getByRole('button', { name: 'More options: Prep' }));
         fireEvent.click(perSection.getByRole('menuitemradio', { name: 'Sequential' }));
         expect(updateSection).toHaveBeenCalledWith('prep', { isSequential: true });
         perSection.unmount();
@@ -519,7 +519,7 @@ describe('ProjectWorkspace Select mode', () => {
             sections: [book, prep], allSections: [book, prep],
         });
         expect(sequential.container.querySelector('[data-section-flow-label]')).toBeNull();
-        fireEvent.click(sequential.getByRole('button', { name: 'More options: Prep' }));
+        fireEvent.pointerDown(sequential.getByRole('button', { name: 'More options: Prep' }));
         expect(sequential.queryByRole('menuitemradio')).toBeNull();
     });
 
@@ -746,7 +746,7 @@ describe('ProjectWorkspace Select mode', () => {
                 task('cancelled-2', 'Dropped too', { status: 'archived', cancelledAt: '2026-05-12T10:00:00.000Z' }),
             ],
         });
-        fireEvent.click(getByRole('button', { name: 'More options: Tasks' }));
+        fireEvent.pointerDown(getByRole('button', { name: 'More options: Tasks' }));
         expect(getByRole('menuitemcheckbox', { name: /Show completed/ })).toHaveTextContent(/2$/);
     });
 
@@ -1089,7 +1089,7 @@ describe('ProjectWorkspace Select mode', () => {
         const { getByRole, queryByRole } = renderWorkspace();
 
         expect(queryByRole('menuitem', { name: 'Add section' })).not.toBeInTheDocument();
-        fireEvent.click(getByRole('button', { name: 'More options: Tasks' }));
+        fireEvent.pointerDown(getByRole('button', { name: 'More options: Tasks' }));
         expect(getByRole('menuitem', { name: 'Add section' })).toBeInTheDocument();
     });
 
@@ -1491,7 +1491,7 @@ describe('ProjectWorkspace Sort once (#1683)', () => {
     ];
     const visibleOrder = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-task-id]'))
         .map((row) => row.getAttribute('data-task-id'));
-    const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'More options: Tasks' }));
+    const openMenu = () => fireEvent.pointerDown(screen.getByRole('button', { name: 'More options: Tasks' }));
 
     beforeEach(() => {
         vi.clearAllMocks();
