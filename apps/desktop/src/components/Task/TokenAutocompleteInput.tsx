@@ -33,8 +33,6 @@ type TokenAutocompleteInputProps = {
     onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
     onAcceptToken?: (token: string) => void;
     quotedTokens?: boolean;
-    // Renders the listbox inline (portal-free) so dialogs can keep it in the
-    // document flow; Radix Popover is used otherwise.
     inline?: boolean;
 };
 

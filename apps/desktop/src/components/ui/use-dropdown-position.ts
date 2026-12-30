@@ -81,8 +81,6 @@ type UseListMaxHeightOptions = {
     containerRef: RefObject<HTMLElement | null>;
 };
 
-// Radix Popover owns dropdown placement; this only clamps the scrollable
-// option list to the viewport space on the side the popover opens toward.
 export function useListMaxHeight({ open, containerRef }: UseListMaxHeightOptions) {
     const [listMaxHeight, setListMaxHeight] = useState(192);
 
