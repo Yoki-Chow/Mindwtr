@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import type { InputHTMLAttributes, KeyboardEvent } from 'react';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
@@ -31,6 +32,7 @@ export function AutocompleteTextInput({
 }: AutocompleteTextInputProps) {
     const [focused, setFocused] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
+    const anchorRef = useRef<HTMLInputElement>(null);
     const listboxId = `${useId()}listbox`;
     const query = value.trim();
     const hasCreateAction = Boolean(createLabel && onCreate);
@@ -117,86 +119,109 @@ export function AutocompleteTextInput({
     };
 
     return (
-        <div className="relative">
-            <input
-                {...inputProps}
-                type={inputProps.type ?? 'text'}
-                value={value}
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={optionCount > 0}
-                aria-controls={listboxId}
-                aria-activedescendant={activeIndex >= 0 && activeIndex < optionCount ? `${listboxId}-option-${activeIndex}` : undefined}
-                onChange={(event) => {
-                    setFocused(true);
-                    onChange(event.target.value);
-                }}
-                onKeyDown={handleKeyDown}
-                onFocus={(event) => {
-                    setFocused(true);
-                    onFocus?.(event);
-                }}
-                onBlur={(event) => {
-                    setFocused(false);
-                    onBlur?.(event);
-                }}
-                className={className}
-            />
-            {optionCount > 0 && (
-                <div
-                    id={listboxId}
-                    role="listbox"
-
-
-                    onMouseDown={(event) => event.preventDefault()}
-                    className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg"
+        <PopoverPrimitive.Root
+            open={optionCount > 0}
+            onOpenChange={(next) => {
+                if (!next) setFocused(false);
+            }}
+            modal={false}
+        >
+            <PopoverPrimitive.Anchor asChild>
+                <input
+                    {...inputProps}
+                    ref={anchorRef}
+                    type={inputProps.type ?? 'text'}
+                    value={value}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={optionCount > 0}
+                    aria-controls={listboxId}
+                    aria-activedescendant={activeIndex >= 0 && activeIndex < optionCount ? `${listboxId}-option-${activeIndex}` : undefined}
+                    onChange={(event) => {
+                        setFocused(true);
+                        onChange(event.target.value);
+                    }}
+                    onKeyDown={handleKeyDown}
+                    onFocus={(event) => {
+                        setFocused(true);
+                        onFocus?.(event);
+                    }}
+                    onBlur={(event) => {
+                        setFocused(false);
+                        onBlur?.(event);
+                    }}
+                    className={className}
+                />
+            </PopoverPrimitive.Anchor>
+            <PopoverPrimitive.Portal>
+                <PopoverPrimitive.Content
+                    side="bottom"
+                    align="start"
+                    sideOffset={4}
+                    collisionPadding={8}
+                    onOpenAutoFocus={(event) => event.preventDefault()}
+                    onCloseAutoFocus={(event) => event.preventDefault()}
+                    onPointerDownOutside={(event) => {
+                        if (anchorRef.current?.contains(event.target as Node)) event.preventDefault();
+                    }}
+                    style={{ width: 'var(--radix-popover-trigger-width)' }}
+                    className="z-[70]"
                 >
-                    {matches.map((option, index) => (
-                        <button
-                            key={option}
-                            id={`${listboxId}-option-${index}`}
-                            type="button"
-                            role="option"
-                            tabIndex={-1}
-                            aria-selected={index === activeIndex}
-                            onMouseDown={(event) => {
-                                event.preventDefault();
-                                selectSuggestion(option);
-                            }}
-                            className={cn(
-                                'flex w-full items-center px-2.5 py-1.5 text-left text-xs transition-colors',
-                                index === activeIndex
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'hover:bg-muted/70'
-                            )}
-                        >
-                            {option}
-                        </button>
-                    ))}
-                    {showCreate && (
-                        <button
-                            id={`${listboxId}-option-${matches.length}`}
-                            type="button"
-                            role="option"
-                            tabIndex={-1}
-                            aria-label={`${createLabel}: ${query}`}
-                            aria-selected={activeIndex === matches.length}
-                            onMouseDown={(event) => {
-                                event.preventDefault();
-                                selectCreate();
-                            }}
-                            className={cn(
-                                'flex w-full items-center px-2.5 py-1.5 text-left text-xs transition-colors',
-                                activeIndex === matches.length
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'text-primary hover:bg-muted/70'
-                            )}
-                        >
-                            + {createLabel} &quot;{query}&quot;
-                        </button>
-                    )}
-                </div>
-            )}
-        </div>
+                    <div
+                        id={listboxId}
+                        role="listbox"
+
+
+                        onMouseDown={(event) => event.preventDefault()}
+                        className="max-h-64 overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg"
+                    >
+                        {matches.map((option, index) => (
+                            <button
+                                key={option}
+                                id={`${listboxId}-option-${index}`}
+                                type="button"
+                                role="option"
+                                tabIndex={-1}
+                                aria-selected={index === activeIndex}
+                                onMouseDown={(event) => {
+                                    event.preventDefault();
+                                    selectSuggestion(option);
+                                }}
+                                className={cn(
+                                    'flex w-full items-center px-2.5 py-1.5 text-left text-xs transition-colors',
+                                    index === activeIndex
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'hover:bg-muted/70'
+                                )}
+                            >
+                                {option}
+                            </button>
+                        ))}
+                        {showCreate && (
+                            <button
+                                id={`${listboxId}-option-${matches.length}`}
+                                type="button"
+                                role="option"
+                                tabIndex={-1}
+                                aria-label={`${createLabel}: ${query}`}
+                                aria-selected={activeIndex === matches.length}
+                                onMouseDown={(event) => {
+                                    event.preventDefault();
+                                    selectCreate();
+                                }}
+                                className={cn(
+                                    'flex w-full items-center px-2.5 py-1.5 text-left text-xs transition-colors',
+                                    activeIndex === matches.length
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-primary hover:bg-muted/70'
+                                )}
+                            >
+                                + {createLabel} &quot;{query}&quot;
+                            </button>
+                        )}
+                    </div>
+                </PopoverPrimitive.Content>
+            </PopoverPrimitive.Portal>
+        </PopoverPrimitive.Root>
     );
 }

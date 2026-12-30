@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import type { FocusEventHandler, KeyboardEventHandler, RefObject } from 'react';
 import { formatTaskTokenInput, getTaskTokenInputSegments } from '@mindwtr/core';
 
@@ -32,6 +33,9 @@ type TokenAutocompleteInputProps = {
     onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
     onAcceptToken?: (token: string) => void;
     quotedTokens?: boolean;
+    // Renders the listbox inline (portal-free) so dialogs can keep it in the
+    // document flow; Radix Popover is used otherwise.
+    inline?: boolean;
 };
 
 const NO_ACTIVE_OPTION = -1;
@@ -87,6 +91,7 @@ export function TokenAutocompleteInput({
     onKeyDown,
     onAcceptToken,
     quotedTokens = false,
+    inline = false,
 }: TokenAutocompleteInputProps) {
     const localRef = useRef<HTMLInputElement>(null);
     const mergedRef = inputRef ?? localRef;
@@ -101,7 +106,7 @@ export function TokenAutocompleteInput({
         [prefix, segment, suggestions],
     );
     const hasOptions = segment && options.length > 0;
-    useEscapeBarrier(Boolean(hasOptions));
+    useEscapeBarrier(Boolean(hasOptions) && inline);
     const activeDescendantId = hasOptions && selectedIndex >= 0
         ? `${listboxId}-option-${selectedIndex}`
         : undefined;
@@ -199,70 +204,146 @@ export function TokenAutocompleteInput({
         onKeyDown?.(event);
     };
 
-    return (
-        <div className="relative">
-            <input
-                id={id}
-                ref={mergedRef}
-                value={value}
-                onChange={(event) => {
-                    const text = event.target.value;
-                    valueRef.current = text;
-                    onChange(text);
-                    updateSegment(event.target);
-                }}
-                onKeyDown={handleKeyDown}
-                onClick={(event) => updateSegment(event.currentTarget)}
-                onKeyUp={(event) => {
-                    if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(event.key)) return;
-                    updateSegment(event.currentTarget);
-                }}
-                onSelect={(event) => updateSegment(event.currentTarget)}
-                onBlur={(event) => {
-                    if (blurTimeoutRef.current !== null) window.clearTimeout(blurTimeoutRef.current);
-                    blurTimeoutRef.current = window.setTimeout(() => {
-                        blurTimeoutRef.current = null;
-                        closeOptions();
-                    }, 250);
-                    onBlur?.(event);
-                }}
-                placeholder={placeholder}
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={Boolean(hasOptions)}
-                aria-controls={hasOptions ? listboxId : undefined}
-                aria-owns={hasOptions ? listboxId : undefined}
-                aria-activedescendant={activeDescendantId}
-                aria-label={ariaLabel}
-                className={className}
-            />
-            {hasOptions && (
-                <div
-                    id={listboxId}
-                    role="listbox"
-                    className={cn('absolute z-20 mt-2 w-64 select-none rounded-md border border-border bg-popover shadow-lg p-1 text-xs', dropdownClassName)}
-                >
-                    {options.map((option, index) => (
-                        <button
-                            id={`${listboxId}-option-${index}`}
-                            key={`${option}-${index}`}
-                            type="button"
-                            role="option"
-                            aria-selected={index === selectedIndex}
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => applyToken(option)}
-                            className={cn(
-                                'w-full text-left px-2 py-1 rounded',
-                                index === selectedIndex
-                                    ? 'bg-accent text-accent-foreground'
-                                    : 'hover:bg-muted/50',
-                            )}
-                        >
-                            {option}
-                        </button>
-                    ))}
-                </div>
+    const optionButtons = options.map((option, index) => (
+        <button
+            id={`${listboxId}-option-${index}`}
+            key={`${option}-${index}`}
+            type="button"
+            role="option"
+            aria-selected={index === selectedIndex}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => applyToken(option)}
+            className={cn(
+                'w-full text-left px-2 py-1 rounded',
+                index === selectedIndex
+                    ? 'bg-accent text-accent-foreground'
+                    : 'hover:bg-muted/50',
             )}
-        </div>
+        >
+            {option}
+        </button>
+    ));
+
+    if (inline) {
+        return (
+            <div className="relative">
+                <input
+                    id={id}
+                    ref={mergedRef}
+                    value={value}
+                    onChange={(event) => {
+                        const text = event.target.value;
+                        valueRef.current = text;
+                        onChange(text);
+                        updateSegment(event.target);
+                    }}
+                    onKeyDown={handleKeyDown}
+                    onClick={(event) => updateSegment(event.currentTarget)}
+                    onKeyUp={(event) => {
+                        if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(event.key)) return;
+                        updateSegment(event.currentTarget);
+                    }}
+                    onSelect={(event) => updateSegment(event.currentTarget)}
+                    onBlur={(event) => {
+                        if (blurTimeoutRef.current !== null) window.clearTimeout(blurTimeoutRef.current);
+                        blurTimeoutRef.current = window.setTimeout(() => {
+                            blurTimeoutRef.current = null;
+                            closeOptions();
+                        }, 250);
+                        onBlur?.(event);
+                    }}
+                    placeholder={placeholder}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={Boolean(hasOptions)}
+                    aria-controls={hasOptions ? listboxId : undefined}
+                    aria-owns={hasOptions ? listboxId : undefined}
+                    aria-activedescendant={activeDescendantId}
+                    aria-label={ariaLabel}
+                    className={className}
+                />
+                {hasOptions && (
+                    <div
+                        id={listboxId}
+                        role="listbox"
+                        className={cn('absolute z-20 mt-2 w-64 select-none rounded-md border border-border bg-popover shadow-lg p-1 text-xs', dropdownClassName)}
+                    >
+                        {optionButtons}
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <PopoverPrimitive.Root
+            open={Boolean(hasOptions)}
+            onOpenChange={(next) => {
+                if (!next) closeOptions();
+            }}
+            modal={false}
+        >
+            <div className="relative">
+                <PopoverPrimitive.Anchor asChild>
+                    <input
+                        id={id}
+                        ref={mergedRef}
+                        value={value}
+                        onChange={(event) => {
+                            const text = event.target.value;
+                            valueRef.current = text;
+                            onChange(text);
+                            updateSegment(event.target);
+                        }}
+                        onKeyDown={handleKeyDown}
+                        onClick={(event) => updateSegment(event.currentTarget)}
+                        onKeyUp={(event) => {
+                            if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(event.key)) return;
+                            updateSegment(event.currentTarget);
+                        }}
+                        onSelect={(event) => updateSegment(event.currentTarget)}
+                        onBlur={(event) => {
+                            if (blurTimeoutRef.current !== null) window.clearTimeout(blurTimeoutRef.current);
+                            blurTimeoutRef.current = window.setTimeout(() => {
+                                blurTimeoutRef.current = null;
+                                closeOptions();
+                            }, 250);
+                            onBlur?.(event);
+                        }}
+                        placeholder={placeholder}
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded={Boolean(hasOptions)}
+                        aria-controls={hasOptions ? listboxId : undefined}
+                        aria-owns={hasOptions ? listboxId : undefined}
+                        aria-activedescendant={activeDescendantId}
+                        aria-label={ariaLabel}
+                        className={className}
+                    />
+                </PopoverPrimitive.Anchor>
+                <PopoverPrimitive.Portal>
+                    <PopoverPrimitive.Content
+                        side="bottom"
+                        align="start"
+                        sideOffset={8}
+                        collisionPadding={8}
+                        onOpenAutoFocus={(event) => event.preventDefault()}
+                        onCloseAutoFocus={(event) => event.preventDefault()}
+                        onPointerDownOutside={(event) => {
+                            if (mergedRef.current?.contains(event.target as Node)) event.preventDefault();
+                        }}
+                        className={cn('z-[70] w-64 rounded-md border border-border bg-popover shadow-lg p-1 text-xs', dropdownClassName)}
+                    >
+                        <div
+                            id={listboxId}
+                            role="listbox"
+                            className="select-none"
+                        >
+                            {optionButtons}
+                        </div>
+                    </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+            </div>
+        </PopoverPrimitive.Root>
     );
 }
