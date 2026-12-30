@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import {
     compareAreasByOrder,
     groupProjectsForPicker,
@@ -11,8 +12,7 @@ import { ChevronDown, Folder, MapPin, Plus } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
-import { ModalPortal } from '../ModalPortal';
-import { useDropdownPosition } from './use-dropdown-position';
+import { useListMaxHeight } from './use-dropdown-position';
 
 type DestinationSelectorProps = {
     projects: Project[];
@@ -67,18 +67,12 @@ export function DestinationSelector({
     const [query, setQuery] = useState('');
     const [creating, setCreating] = useState<'project' | 'area' | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const dropdownRef = useRef<HTMLDivElement>(null);
-    const triggerRef = useRef<HTMLButtonElement>(null);
-    const restoreFocusRef = useRef(false);
     const mountedRef = useRef(true);
     const attemptRef = useRef(0);
     const [searchFocused, setSearchFocused] = useState(false);
     const optionIdPrefix = useId();
-    const { fixedDropdownStyle, listMaxHeight } = useDropdownPosition({
-        open,
-        containerRef,
-        dropdownRef,
-    });
+    const listboxId = `${optionIdPrefix}-listbox`;
+    const listMaxHeight = useListMaxHeight({ open, containerRef });
 
     const selectableProjects = useMemo(() => projects.filter(isSelectableProjectForTaskAssignment), [projects]);
     const sortedAreas = useMemo(
@@ -119,34 +113,12 @@ export function DestinationSelector({
         };
     }, []);
 
-    useEffect(() => {
-        if (!open) return;
-        const handleMouseDown = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (!containerRef.current?.contains(target) && !dropdownRef.current?.contains(target)) {
-                attemptRef.current += 1;
-                setCreating(null);
-                setOpen(false);
-                setQuery('');
-            }
-        };
-        document.addEventListener('mousedown', handleMouseDown);
-        return () => document.removeEventListener('mousedown', handleMouseDown);
-    }, [open]);
-
     const closeDropdown = () => {
         attemptRef.current += 1;
         setCreating(null);
         setOpen(false);
         setQuery('');
-        restoreFocusRef.current = true;
     };
-
-    useEffect(() => {
-        if (open || disabled || !restoreFocusRef.current) return;
-        restoreFocusRef.current = false;
-        triggerRef.current?.focus();
-    }, [disabled, open]);
 
     const choose = (selection: TaskMoveDestination) => {
         onChange(selection);
@@ -154,7 +126,7 @@ export function DestinationSelector({
     };
 
     const selectableOptions = () => Array.from(
-        dropdownRef.current?.querySelectorAll<HTMLButtonElement>('[data-destination-option="true"]:not(:disabled)') ?? [],
+        document.getElementById(listboxId)?.querySelectorAll<HTMLButtonElement>('[data-destination-option="true"]:not(:disabled)') ?? [],
     );
     const moveOptionFocus = (direction: 1 | -1) => {
         const options = selectableOptions();
@@ -167,12 +139,6 @@ export function DestinationSelector({
     };
     const handleDropdownKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (isImeComposing(event)) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            closeDropdown();
-            return;
-        }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             event.stopPropagation();
@@ -290,51 +256,48 @@ export function DestinationSelector({
     const noneOption = renderOption('none', noneLabel, { kind: 'none' }, MapPin);
 
     return (
-        <div ref={containerRef} className={cn('relative', className)} aria-busy={Boolean(creating) || undefined}>
-            <button
-                ref={triggerRef}
-                type="button"
-                aria-label={destinationLabel}
-                aria-haspopup="listbox"
-                aria-expanded={open}
-                disabled={disabled}
-                onClick={() => {
-                    if (open) {
-                        closeDropdown();
-                        return;
-                    }
-                    attemptRef.current += 1;
-                    setCreating(null);
-                    setOpen(true);
-                }}
-                onKeyDown={(event) => {
-                    if (event.key === 'Escape' && open) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        closeDropdown();
-                    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !open) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        attemptRef.current += 1;
-                        setCreating(null);
-                        setOpen(true);
-                    }
-                }}
-                className={cn(
-                    'flex w-full items-center justify-between rounded border border-border bg-muted/50 px-2 py-1 text-xs text-foreground',
-                    'disabled:cursor-not-allowed disabled:opacity-50',
-                    controlClassName,
-                )}
-            >
-                <span className="truncate">{selectedLabel}</span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-            </button>
-            {open && (
-                <ModalPortal>
-                    <div
-                        ref={dropdownRef}
+        <PopoverPrimitive.Root open={open} onOpenChange={(next) => {
+            if (next) {
+                attemptRef.current += 1;
+                setCreating(null);
+                setOpen(true);
+            } else {
+                closeDropdown();
+            }
+        }} modal={false}>
+            <div ref={containerRef} className={cn('relative', className)} aria-busy={Boolean(creating) || undefined}>
+                <PopoverPrimitive.Trigger asChild>
+                    <button
+                        type="button"
+                        aria-label={destinationLabel}
+                        aria-haspopup="listbox"
+                        aria-expanded={open}
+                        disabled={disabled}
+                        onKeyDown={(event) => {
+                            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !open) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                attemptRef.current += 1;
+                                setCreating(null);
+                                setOpen(true);
+                            }
+                        }}
+                        className={cn(
+                            'flex w-full items-center justify-between rounded border border-border bg-muted/50 px-2 py-1 text-xs text-foreground',
+                            'disabled:cursor-not-allowed disabled:opacity-50',
+                            controlClassName,
+                        )}
+                    >
+                        <span className="truncate">{selectedLabel}</span>
+                        <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                    </button>
+                </PopoverPrimitive.Trigger>
+                <PopoverPrimitive.Portal>
+                    <PopoverPrimitive.Content
                         data-selector-dropdown="true"
-                        style={fixedDropdownStyle}
+                        sideOffset={4}
+                        collisionPadding={8}
+                        style={{ width: 'max-content', minWidth: 'max(240px, var(--radix-popover-trigger-width))' }}
                         className={cn(
                             'z-[70] rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg',
                             menuClassName,
@@ -354,7 +317,7 @@ export function DestinationSelector({
                             aria-activedescendant={searchFocused && enterTargetKey ? optionId(enterTargetKey) : undefined}
                             className="mb-1 w-full rounded border border-border bg-muted/40 px-2 py-1 text-[inherit]"
                         />
-                        <div role="listbox" aria-label={destinationLabel}>
+                        <div role="listbox" id={listboxId} aria-label={destinationLabel}>
                             <div className="overflow-y-auto" style={{ maxHeight: listMaxHeight }}>
                                 {!searching && noneOption}
                                 {filteredAreas.length > 0 && (
@@ -397,9 +360,9 @@ export function DestinationSelector({
                                 </div>
                             )}
                         </div>
-                    </div>
-                </ModalPortal>
-            )}
-        </div>
+                    </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+            </div>
+        </PopoverPrimitive.Root>
     );
 }

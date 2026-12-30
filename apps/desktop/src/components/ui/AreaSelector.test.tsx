@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Area } from '@mindwtr/core';
@@ -57,8 +57,10 @@ describe('AreaSelector', () => {
 
         const dropdown = getByRole('listbox', { name: 'Select area' }).closest('[data-selector-dropdown="true"]');
         expect(dropdown).toHaveClass('z-[70]');
-        expect(dropdown?.parentElement).toBe(document.body);
-        expect(dropdown).toHaveStyle({ position: 'fixed' });
+        const wrapper = dropdown?.parentElement;
+        expect(wrapper).toHaveAttribute('data-radix-popper-content-wrapper');
+        expect(wrapper?.parentElement).toBe(document.body);
+        expect(wrapper).toHaveStyle({ position: 'fixed' });
     });
 
     it('opens the dropdown with ArrowDown on the closed trigger', () => {
@@ -81,7 +83,7 @@ describe('AreaSelector', () => {
         expect(getByRole('listbox', { name: 'Select area' })).toBeInTheDocument();
     });
 
-    it('returns focus to the trigger after selecting an option with the keyboard', () => {
+    it('returns focus to the trigger after selecting an option with the keyboard', async () => {
         const onChange = vi.fn();
         const { getByRole } = render(
             <AreaSelector
@@ -98,10 +100,10 @@ describe('AreaSelector', () => {
         fireEvent.click(getByRole('option', { name: 'Work' }));
 
         expect(onChange).toHaveBeenCalledWith('a1');
-        expect(document.activeElement).toBe(trigger);
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
     });
 
-    it('closes only the dropdown on Escape, returning focus to the trigger', () => {
+    it('closes only the dropdown on Escape, returning focus to the trigger', async () => {
         const { getByRole, queryByRole } = render(
             <AreaSelector
                 areas={areas}
@@ -117,7 +119,7 @@ describe('AreaSelector', () => {
         const search = getByRole('textbox', { name: 'Search areas' });
         fireEvent.keyDown(search, { key: 'Escape' });
 
-        expect(queryByRole('listbox', { name: 'Select area' })).not.toBeInTheDocument();
-        expect(document.activeElement).toBe(trigger);
+        await waitFor(() => expect(queryByRole('listbox', { name: 'Select area' })).not.toBeInTheDocument());
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
     });
 });
