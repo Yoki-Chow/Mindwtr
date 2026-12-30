@@ -1,9 +1,6 @@
 import { ArrowDownWideNarrow, Check, CheckCircle2, Columns3, MoreHorizontal, Plus } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
-
-import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
-import { getProjectMenuStyle } from './project-menu-position';
+import { useRef, useState } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
 type ProjectTaskToolbarMenuProps = {
     triggerLabel: string;
@@ -44,52 +41,11 @@ export function ProjectTaskToolbarMenu({
     showSaveSort,
     onSaveSort,
 }: ProjectTaskToolbarMenuProps) {
-    const rootRef = useRef<HTMLDivElement | null>(null);
-    const triggerRef = useRef<HTMLButtonElement | null>(null);
-    const panelRef = useRef<HTMLDivElement | null>(null);
     const [open, setOpen] = useState(false);
-    const [menuStyle, setMenuStyle] = useState<CSSProperties>({ position: 'fixed', top: 0, left: 0 });
-
-    useLayoutEffect(() => {
-        if (!open) return;
-        const place = () => {
-            const triggerRect = triggerRef.current?.getBoundingClientRect();
-            const panelRect = panelRef.current?.getBoundingClientRect();
-            if (!triggerRect || !panelRect) return;
-            setMenuStyle(getProjectMenuStyle(
-                triggerRect,
-                panelRect,
-                window.innerWidth,
-                window.innerHeight,
-            ));
-        };
-        place();
-        window.addEventListener('resize', place);
-        window.addEventListener('scroll', place, true);
-        return () => {
-            window.removeEventListener('resize', place);
-            window.removeEventListener('scroll', place, true);
-        };
-    }, [open]);
-
-    useMenuKeyboard(open, panelRef, () => {
-        setOpen(false);
-        triggerRef.current?.focus();
-    });
-
-    useEffect(() => {
-        if (!open) return;
-        const handlePointer = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
-            setOpen(false);
-        };
-        window.addEventListener('mousedown', handlePointer);
-        return () => window.removeEventListener('mousedown', handlePointer);
-    }, [open]);
+    const closedByDismissRef = useRef(false);
+    const triggerRef = useRef<HTMLButtonElement | null>(null);
 
     const runAction = (action: () => void) => {
-        setOpen(false);
         triggerRef.current?.focus();
         action();
     };
@@ -97,46 +53,49 @@ export function ProjectTaskToolbarMenu({
     if (!showColumns && !showCompletedControl && !showAddSection && !showSaveSort) return null;
 
     return (
-        <div ref={rootRef} className="relative">
-            <button
-                ref={triggerRef}
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={open}
-                aria-label={triggerLabel}
-                title={triggerLabel}
-                onClick={() => setOpen((value) => !value)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-            </button>
-            {open && createPortal(
-                <div
-                    ref={panelRef}
-                    role="menu"
-                    style={menuStyle}
-                    className="z-50 min-w-[210px] overscroll-contain rounded-md border border-border bg-card p-1 shadow-lg"
+        <DropdownMenu.Root modal={false} open={open} onOpenChange={(next) => { if (next) closedByDismissRef.current = false; setOpen(next); }}>
+            <DropdownMenu.Trigger asChild>
+                <button
+                    ref={triggerRef}
+                    type="button"
+                    aria-label={triggerLabel}
+                    title={triggerLabel}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                    loop
+                    side="bottom"
+                    align="end"
+                    sideOffset={4}
+                    collisionPadding={8}
+                    onEscapeKeyDown={() => { closedByDismissRef.current = true; }}
+                    onPointerDownOutside={() => { closedByDismissRef.current = true; }}
+                    onFocusOutside={() => { closedByDismissRef.current = true; }}
+                    onCloseAutoFocus={(event) => {
+                        if (!closedByDismissRef.current) event.preventDefault();
+                    }}
+                    className="z-50 min-w-[210px] overscroll-contain rounded-md border border-border bg-card p-1 shadow-lg max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
                 >
                     {showColumns && (
-                        <button
-                            type="button"
-                            role="menuitemcheckbox"
-                            aria-checked={columnsLayout}
+                        <DropdownMenu.CheckboxItem
+                            checked={columnsLayout}
+                            onSelect={() => runAction(onToggleColumns)}
                             data-project-layout-toggle
-                            onClick={() => runAction(onToggleColumns)}
                             className={MENU_ITEM_CLASS}
                         >
                             <Columns3 className="h-4 w-4" aria-hidden="true" />
                             <span className="flex-1">{columnsLabel}</span>
                             {columnsLayout && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                        </button>
+                        </DropdownMenu.CheckboxItem>
                     )}
                     {showCompletedControl && (
-                        <button
-                            type="button"
-                            role="menuitemcheckbox"
-                            aria-checked={showCompletedTasks}
-                            onClick={() => runAction(onToggleShowCompletedTasks)}
+                        <DropdownMenu.CheckboxItem
+                            checked={showCompletedTasks}
+                            onSelect={() => runAction(onToggleShowCompletedTasks)}
                             className={MENU_ITEM_CLASS}
                         >
                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -147,40 +106,35 @@ export function ProjectTaskToolbarMenu({
                                 </span>
                             )}
                             {showCompletedTasks && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                        </button>
+                        </DropdownMenu.CheckboxItem>
                     )}
                     {showSaveSort && (
                         <>
                             {(showColumns || showCompletedControl) && <div className="my-1 border-t border-border/60" role="separator" />}
-                            <button
-                                type="button"
-                                role="menuitem"
+                            <DropdownMenu.Item
                                 data-project-save-sort
-                                onClick={() => runAction(onSaveSort)}
+                                onSelect={() => runAction(onSaveSort)}
                                 className={MENU_ITEM_CLASS}
                             >
                                 <ArrowDownWideNarrow className="h-4 w-4" aria-hidden="true" />
                                 {saveSortLabel}
-                            </button>
+                            </DropdownMenu.Item>
                         </>
                     )}
                     {showAddSection && (
                         <>
                             {(showColumns || showCompletedControl || showSaveSort) && <div className="my-1 border-t border-border/60" role="separator" />}
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => runAction(onAddSection)}
+                            <DropdownMenu.Item
+                                onSelect={() => runAction(onAddSection)}
                                 className={MENU_ITEM_CLASS}
                             >
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 {addSectionLabel}
-                            </button>
+                            </DropdownMenu.Item>
                         </>
                     )}
-                </div>,
-                document.body,
-            )}
-        </div>
+                </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+        </DropdownMenu.Root>
     );
 }

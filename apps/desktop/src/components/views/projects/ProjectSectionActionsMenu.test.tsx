@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -34,16 +34,16 @@ const renderMenu = (overrides: Partial<ComponentProps<typeof ProjectSectionActio
     return actions;
 };
 
-const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'More options: Planning' }));
+const openMenu = () => fireEvent.keyDown(screen.getByRole('button', { name: 'More options: Planning' }), { key: 'Enter' });
 
 describe('ProjectSectionActionsMenu', () => {
-    it('keeps every secondary section action reachable from the overflow', () => {
+    it('keeps every secondary section action reachable from the overflow', async () => {
         const actions = renderMenu();
 
         openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Move section down: Planning' }));
         expect(actions.onMoveForward).toHaveBeenCalledTimes(1);
-        expect(screen.getByRole('button', { name: 'More options: Planning' })).toHaveFocus();
+        await waitFor(() => expect(screen.getByRole('button', { name: 'More options: Planning' })).toHaveFocus());
 
         openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Section notes' }));
@@ -64,24 +64,25 @@ describe('ProjectSectionActionsMenu', () => {
         await expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
-    it('offers the section Flow mode only when the menu is given one (#1429)', () => {
+    it('offers the section Flow mode only when the menu is given one (#1429)', async () => {
         renderMenu();
         openMenu();
         expect(screen.queryByRole('menuitemradio')).toBeNull();
-        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(document, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
 
         const onChange = vi.fn();
         renderMenu({ sectionTitle: 'Book campsite', flow: {
             label: 'Flow Mode', parallelLabel: 'Parallel', sequentialLabel: 'Sequential',
             isSequential: false, onChange,
         } });
-        fireEvent.click(screen.getByRole('button', { name: 'More options: Book campsite' }));
+        fireEvent.pointerDown(screen.getByRole('button', { name: 'More options: Book campsite' }));
         expect(screen.getByRole('group', { name: 'Flow Mode' })).toBeInTheDocument();
         expect(screen.getByRole('menuitemradio', { name: 'Parallel' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Parallel' }));
         expect(onChange).not.toHaveBeenCalled();
 
-        fireEvent.click(screen.getByRole('button', { name: 'More options: Book campsite' }));
+        fireEvent.pointerDown(screen.getByRole('button', { name: 'More options: Book campsite' }));
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sequential' }));
         expect(onChange).toHaveBeenCalledWith(true);
     });
@@ -90,10 +91,10 @@ describe('ProjectSectionActionsMenu', () => {
         const actions = renderMenu({ readOnly: true, readOnlyHint: 'Archived projects are read-only' });
 
         openMenu();
-        expect(screen.getByRole('menuitem', { name: 'Move section up: Planning' })).toBeDisabled();
-        expect(screen.getByRole('menuitem', { name: 'Move section down: Planning' })).toBeDisabled();
-        expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeDisabled();
-        expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDisabled();
+        expect(screen.getByRole('menuitem', { name: 'Move section up: Planning' })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('menuitem', { name: 'Move section down: Planning' })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
 
         fireEvent.click(screen.getByRole('menuitem', { name: 'Section notes' }));
         expect(actions.onToggleNotes).toHaveBeenCalledTimes(1);

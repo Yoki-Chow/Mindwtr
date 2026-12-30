@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, Clock, MoreHorizontal, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Area, Project } from '@mindwtr/core';
 
 import { useLanguage } from '../../../contexts/language-context';
@@ -19,10 +19,11 @@ const MENU_ITEM_CLASS = 'flex w-full items-center gap-2 rounded px-3 py-2 text-l
 export function ReviewProjectMenu({ project, areas, onRename, onMoveToSomeday, onAreaChange }: ReviewProjectMenuProps) {
     const { t } = useLanguage();
     const [open, setOpen] = useState(false);
+    const closedByDismissRef = useRef(false);
     const currentAreaId = areas.some((area) => area.id === project.areaId) ? project.areaId : undefined;
 
     return (
-        <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
+        <DropdownMenu.Root modal={false} open={open} onOpenChange={(next) => { if (next) closedByDismissRef.current = false; setOpen(next); }}>
             <DropdownMenu.Trigger asChild>
                 <button
                     type="button"
@@ -42,6 +43,12 @@ export function ReviewProjectMenu({ project, areas, onRename, onMoveToSomeday, o
                     align="end"
                     sideOffset={4}
                     collisionPadding={8}
+                    onEscapeKeyDown={() => { closedByDismissRef.current = true; }}
+                    onPointerDownOutside={() => { closedByDismissRef.current = true; }}
+                    onFocusOutside={() => { closedByDismissRef.current = true; }}
+                    onCloseAutoFocus={(event) => {
+                        if (!closedByDismissRef.current) event.preventDefault();
+                    }}
                     className="z-50 min-w-[200px] max-w-xs overscroll-contain rounded-md border border-border bg-card p-1 shadow-lg max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
                 >
                     <DropdownMenu.Item onSelect={onRename} className={MENU_ITEM_CLASS}>

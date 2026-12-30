@@ -1,9 +1,8 @@
 import { safeFormatDate, safeParseDate, tFallback, type Project } from '@mindwtr/core';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Calendar, CheckCircle, Copy, FolderOpenDot, FolderPlus, Loader2, MoreHorizontal, RotateCcw, Signal, SlidersHorizontal, Trash2, XCircle } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { isImeComposing } from '../../../lib/ime';
-import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import { ViewChrome, useIsFocusMode } from '../list/ViewChrome';
 
 type ProjectProgress = {
@@ -75,10 +74,8 @@ export function ProjectDetailsHeader({
 }: ProjectDetailsHeaderProps) {
     const titleInputRef = useRef<HTMLTextAreaElement | null>(null);
     const skipTitleCommitOnBlurRef = useRef(false);
-    const menuRef = useRef<HTMLDivElement | null>(null);
-    const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
-    const menuPanelRef = useRef<HTMLDivElement | null>(null);
     const [menuOpen, setMenuOpen] = useState(false);
+    const closedByDismissRef = useRef(false);
     const progressText = project.cancelledAt
         ? tFallback(t, 'projects.cancelled', 'Cancelled')
         : projectProgress?.isArchived && projectProgress.total > 0
@@ -129,49 +126,6 @@ export function ProjectDetailsHeader({
         observer?.observe(element);
         return () => observer?.disconnect();
     }, [editTitle]);
-
-
-    const [menuStyle, setMenuStyle] = useState<CSSProperties>({ position: 'fixed', top: 0, right: 0 });
-    useLayoutEffect(() => {
-        if (!menuOpen) return;
-        const place = () => {
-            const rect = menuRef.current?.getBoundingClientRect();
-            if (!rect) return;
-            setMenuStyle({
-                position: 'fixed',
-                top: rect.bottom + 4,
-                right: Math.max(8, window.innerWidth - rect.right),
-            });
-        };
-        place();
-        window.addEventListener('resize', place);
-        window.addEventListener('scroll', place, true);
-        return () => {
-            window.removeEventListener('resize', place);
-            window.removeEventListener('scroll', place, true);
-        };
-    }, [menuOpen]);
-
-    useMenuKeyboard(menuOpen, menuPanelRef, () => {
-        setMenuOpen(false);
-        menuTriggerRef.current?.focus();
-    });
-
-    useEffect(() => {
-        if (!menuOpen) return;
-        const handlePointer = (event: Event) => {
-            const target = event.target as Node;
-            if (menuRef.current?.contains(target) || menuPanelRef.current?.contains(target)) return;
-            setMenuOpen(false);
-        };
-        window.addEventListener('mousedown', handlePointer);
-        return () => window.removeEventListener('mousedown', handlePointer);
-    }, [menuOpen]);
-
-    const runMenuAction = (action: () => unknown) => {
-        setMenuOpen(false);
-        action();
-    };
 
 
     const popoverOpen = menuOpen;
@@ -237,48 +191,48 @@ export function ProjectDetailsHeader({
                             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
                             {detailsLabel}
                         </button>
-                        <div ref={menuRef} className="relative">
-                            <button
-                                ref={menuTriggerRef}
-                                type="button"
-                                onClick={() => setMenuOpen((open) => !open)}
-                                aria-haspopup="menu"
-                                aria-expanded={menuOpen}
-                                aria-label={menuLabel}
-                                title={moreOptionsLabel}
-                                className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                            >
-                                {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <MoreHorizontal className="w-4 h-4" />}
-                            </button>
-                            {menuOpen && createPortal(
-                                <div
-                                    ref={menuPanelRef}
-                                    role="menu"
-                                    style={menuStyle}
+                        <DropdownMenu.Root modal={false} open={menuOpen} onOpenChange={(next) => { if (next) closedByDismissRef.current = false; setMenuOpen(next); }}>
+                            <DropdownMenu.Trigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label={menuLabel}
+                                    title={moreOptionsLabel}
+                                    className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                >
+                                    {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <MoreHorizontal className="w-4 h-4" />}
+                                </button>
+                            </DropdownMenu.Trigger>
+                            <DropdownMenu.Portal>
+                                <DropdownMenu.Content
+                                    loop
+                                    side="bottom"
+                                    align="end"
+                                    sideOffset={4}
+                                    collisionPadding={8}
+                                    onEscapeKeyDown={() => { closedByDismissRef.current = true; }}
+                                    onPointerDownOutside={() => { closedByDismissRef.current = true; }}
+                                    onFocusOutside={() => { closedByDismissRef.current = true; }}
+                                    onCloseAutoFocus={(event) => {
+                                        if (!closedByDismissRef.current) event.preventDefault();
+                                    }}
                                     className="z-50 min-w-[180px] rounded-md border border-border bg-card p-1 shadow-lg"
                                 >
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => runMenuAction(onDuplicate)}
+                                    <DropdownMenu.Item
+                                        onSelect={onDuplicate}
                                         className={MENU_ITEM_CLASS}
                                     >
                                         <Copy className="w-4 h-4" />
                                         {t('projects.duplicate')}
-                                    </button>
-                                    {onLinkCalendarEvent && project.status !== 'archived' && <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => runMenuAction(onLinkCalendarEvent)}
+                                    </DropdownMenu.Item>
+                                    {onLinkCalendarEvent && project.status !== 'archived' && <DropdownMenu.Item
+                                        onSelect={onLinkCalendarEvent}
                                         className={MENU_ITEM_CLASS}
                                     >
                                         <Calendar className="w-4 h-4" />
                                         {t(project.calendarReference ? 'projects.calendarReplace' : 'projects.calendarLink')}
-                                    </button>}
-                                    {onConvertToSection && <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => runMenuAction(onConvertToSection)}
+                                    </DropdownMenu.Item>}
+                                    {onConvertToSection && <DropdownMenu.Item
+                                        onSelect={onConvertToSection}
                                         disabled={Boolean(convertToSectionBlockedReason)}
                                         title={convertToSectionBlockedReason}
                                         aria-describedby={convertToSectionBlockedReason ? `convert-disabled-${project.id}` : undefined}
@@ -286,58 +240,49 @@ export function ProjectDetailsHeader({
                                     >
                                         <FolderPlus className="w-4 h-4" />
                                         {tFallback(t, 'projects.convertToSection', 'Convert to section…')}
-                                    </button>}
+                                    </DropdownMenu.Item>}
                                     {onConvertToSection && convertToSectionBlockedReason && <p id={`convert-disabled-${project.id}`} className="px-3 pb-1 text-xs text-muted-foreground">{convertToSectionBlockedReason}</p>}
                                     {project.status === 'archived' ? (
-                                        <button
-                                            type="button"
-                                            role="menuitem"
-                                            onClick={() => runMenuAction(onReactivate)}
+                                        <DropdownMenu.Item
+                                            onSelect={onReactivate}
                                             className={MENU_ITEM_CLASS}
                                         >
                                             <RotateCcw className="w-4 h-4" />
                                             {t('projects.reactivate')}
-                                        </button>
+                                        </DropdownMenu.Item>
                                     ) : (
                                         <>
-                                            <button
-                                                type="button"
-                                                role="menuitem"
-                                                onClick={() => runMenuAction(onArchive)}
+                                            <DropdownMenu.Item
+                                                onSelect={onArchive}
                                                 className={MENU_ITEM_CLASS}
                                             >
                                                 <CheckCircle className="w-4 h-4" />
                                                 {t('projects.complete')}
-                                            </button>
+                                            </DropdownMenu.Item>
                                             {onCancel && (
-                                                <button
-                                                    type="button"
-                                                    role="menuitem"
-                                                    onClick={() => runMenuAction(onCancel)}
+                                                <DropdownMenu.Item
+                                                    onSelect={onCancel}
                                                     className={`${MENU_ITEM_CLASS} text-destructive hover:bg-destructive/10 focus:bg-destructive/10`}
                                                 >
                                                     <XCircle className="w-4 h-4" />
                                                     {tFallback(t, 'projects.cancel', 'Cancel project')}
-                                                </button>
+                                                </DropdownMenu.Item>
                                             )}
                                         </>
                                     )}
                                     <div className="my-1 border-t border-border/60" role="separator" />
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => runMenuAction(onDelete)}
+                                    <DropdownMenu.Item
                                         className={`${MENU_ITEM_CLASS} text-destructive hover:bg-destructive/10 focus:bg-destructive/10`}
                                         title={readOnly ? readOnlyHint : undefined}
                                         disabled={isDeleting || readOnly}
+                                        onSelect={onDelete}
                                     >
                                         <Trash2 className="w-4 h-4" />
                                         {t('common.delete')}
-                                    </button>
-                                </div>,
-                                document.body,
-                            )}
-                        </div>
+                                    </DropdownMenu.Item>
+                                </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
                         {primaryAction}
                     </div>
                 </ViewChrome>

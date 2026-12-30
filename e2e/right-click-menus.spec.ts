@@ -32,7 +32,7 @@ const duplicateItem = (page: Page) => page.getByRole('menuitem', { name: 'Duplic
 test('a right click on a project row opens its menu, and one on a second row replaces it', async ({ page }) => {
     await open(page, 'projects');
     await projectRow(page, 'beta').click({ button: 'right' });
-    await expect(duplicateItem(page)).toBeFocused();
+    await expect(page.getByRole('menu')).toBeFocused();
     const firstMenu = await page.getByRole('menu').boundingBox();
 
     await projectRow(page, 'alpha').click({ button: 'right' });
@@ -40,7 +40,8 @@ test('a right click on a project row opens its menu, and one on a second row rep
     await expect(page.getByRole('menu')).toHaveCount(1);
     await expect.poll(async () => (await page.getByRole('menu').boundingBox())?.y).toBeLessThan(firstMenu!.y);
     await page.waitForTimeout(100);
-    await expect(duplicateItem(page)).toBeFocused();
+    await expect(page.getByRole('menu')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).projects
@@ -84,7 +85,7 @@ test('the project menu opens from a listed task and from deferred and archived r
     const listed = page.locator('[data-project-navigation-root]').getByRole('button', { name: 'First', exact: true });
     for (const [target, row] of [[listed, 'alpha'], [projectRow(page, 'later'), 'later'], [projectRow(page, 'old'), 'old']] as const) {
         await target.click({ button: 'right' });
-        await expect(duplicateItem(page)).toBeFocused();
+        await expect(page.getByRole('menu')).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menu')).toHaveCount(0);
         await expect(projectRow(page, row)).toBeFocused();

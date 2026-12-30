@@ -1,10 +1,8 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, FileText, FolderInput, FolderPlus, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useState } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
-import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import { cn } from '../../../lib/utils';
-import { getProjectMenuStyle } from './project-menu-position';
 
 type ProjectSectionActionsMenuProps = {
     sectionTitle: string;
@@ -66,125 +64,84 @@ export function ProjectSectionActionsMenu({
     onDelete,
     flow,
 }: ProjectSectionActionsMenuProps) {
-    const rootRef = useRef<HTMLDivElement | null>(null);
-    const triggerRef = useRef<HTMLButtonElement | null>(null);
-    const panelRef = useRef<HTMLDivElement | null>(null);
     const [open, setOpen] = useState(false);
-    const [menuStyle, setMenuStyle] = useState<CSSProperties>({ position: 'fixed', top: 0, left: 0 });
+    const closedByDismissRef = useRef(false);
+    const triggerRef = useRef<HTMLButtonElement | null>(null);
     const MoveBackIcon = orientation === 'horizontal' ? ArrowLeft : ArrowUp;
     const MoveForwardIcon = orientation === 'horizontal' ? ArrowRight : ArrowDown;
     const triggerLabel = `${moreOptionsLabel}: ${sectionTitle}`;
 
-    useLayoutEffect(() => {
-        if (!open) return;
-        const place = () => {
-            const triggerRect = triggerRef.current?.getBoundingClientRect();
-            const panelRect = panelRef.current?.getBoundingClientRect();
-            if (!triggerRect || !panelRect) return;
-            setMenuStyle(getProjectMenuStyle(
-                triggerRect,
-                panelRect,
-                window.innerWidth,
-                window.innerHeight,
-            ));
-        };
-        place();
-        window.addEventListener('resize', place);
-        window.addEventListener('scroll', place, true);
-        return () => {
-            window.removeEventListener('resize', place);
-            window.removeEventListener('scroll', place, true);
-        };
-    }, [open]);
-
-    useMenuKeyboard(open, panelRef, () => {
-        setOpen(false);
-        triggerRef.current?.focus();
-    });
-
-    useEffect(() => {
-        if (!open) return;
-        const handlePointer = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
-            setOpen(false);
-        };
-        window.addEventListener('mousedown', handlePointer);
-        return () => window.removeEventListener('mousedown', handlePointer);
-    }, [open]);
-
     const runAction = (action: () => void) => {
-        setOpen(false);
         triggerRef.current?.focus();
         action();
     };
 
     return (
-        <div ref={rootRef} className="relative">
-            <button
-                ref={triggerRef}
-                type="button"
-                onClick={() => setOpen((value) => !value)}
-                aria-haspopup="menu"
-                aria-expanded={open}
-                aria-label={triggerLabel}
-                title={moreOptionsLabel}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-                <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            {open && createPortal(
-                <div
-                    ref={panelRef}
-                    role="menu"
-                    style={menuStyle}
-                    className="z-50 min-w-[200px] overscroll-contain rounded-md border border-border bg-card p-1 shadow-lg"
+        <DropdownMenu.Root modal={false} open={open} onOpenChange={(next) => { if (next) closedByDismissRef.current = false; setOpen(next); }}>
+            <DropdownMenu.Trigger asChild>
+                <button
+                    ref={triggerRef}
+                    type="button"
+                    aria-label={triggerLabel}
+                    title={moreOptionsLabel}
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
-                    <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => runAction(onMoveBack)}
+                    <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                    loop
+                    side="bottom"
+                    align="end"
+                    sideOffset={4}
+                    collisionPadding={8}
+                    onEscapeKeyDown={() => { closedByDismissRef.current = true; }}
+                    onPointerDownOutside={() => { closedByDismissRef.current = true; }}
+                    onFocusOutside={() => { closedByDismissRef.current = true; }}
+                    onCloseAutoFocus={(event) => {
+                        if (!closedByDismissRef.current) event.preventDefault();
+                    }}
+                    className="z-50 min-w-[200px] overscroll-contain rounded-md border border-border bg-card p-1 shadow-lg max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
+                >
+                    <DropdownMenu.Item
                         disabled={readOnly || !canMoveBack}
                         title={readOnly ? readOnlyHint : moveBackLabel}
                         aria-label={`${moveBackLabel}: ${sectionTitle}`}
+                        onSelect={() => runAction(onMoveBack)}
                         className={MENU_ITEM_CLASS}
                     >
                         <MoveBackIcon className="h-4 w-4" aria-hidden="true" />
                         {moveBackLabel}
-                    </button>
-                    <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => runAction(onMoveForward)}
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
                         disabled={readOnly || !canMoveForward}
                         title={readOnly ? readOnlyHint : moveForwardLabel}
                         aria-label={`${moveForwardLabel}: ${sectionTitle}`}
+                        onSelect={() => runAction(onMoveForward)}
                         className={MENU_ITEM_CLASS}
                     >
                         <MoveForwardIcon className="h-4 w-4" aria-hidden="true" />
                         {moveForwardLabel}
-                    </button>
-                    <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => runAction(onToggleNotes)}
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                        onSelect={() => runAction(onToggleNotes)}
                         className={cn(MENU_ITEM_CLASS, notesActive && 'text-primary')}
                     >
                         <FileText className="h-4 w-4" aria-hidden="true" />
                         {notesLabel}
-                    </button>
+                    </DropdownMenu.Item>
                     {flow && (
                         <div role="group" aria-label={flow.label}>
                             <div className="px-3 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                                 {flow.label}
                             </div>
                             {([false, true] as const).map((sequential) => (
-                                <button
+                                <DropdownMenu.Item
                                     key={sequential ? 'sequential' : 'parallel'}
-                                    type="button"
                                     role="menuitemradio"
                                     aria-checked={flow.isSequential === sequential}
-                                    onClick={() => runAction(() => {
+                                    onSelect={() => runAction(() => {
                                         if (flow.isSequential !== sequential) flow.onChange(sequential);
                                     })}
                                     disabled={readOnly}
@@ -196,63 +153,54 @@ export function ProjectSectionActionsMenu({
                                         aria-hidden="true"
                                     />
                                     {sequential ? flow.sequentialLabel : flow.parallelLabel}
-                                </button>
+                                </DropdownMenu.Item>
                             ))}
                             <div className="my-1 border-t border-border/60" role="separator" />
                         </div>
                     )}
-                    <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => runAction(onRename)}
+                    <DropdownMenu.Item
                         disabled={readOnly}
                         title={readOnly ? readOnlyHint : editLabel}
+                        onSelect={() => runAction(onRename)}
                         className={MENU_ITEM_CLASS}
                     >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                         {editLabel}
-                    </button>
+                    </DropdownMenu.Item>
                     {onMoveToProject && moveToProjectLabel && (
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => runAction(onMoveToProject)}
+                        <DropdownMenu.Item
                             disabled={readOnly}
                             title={readOnly ? readOnlyHint : moveToProjectLabel}
+                            onSelect={() => runAction(onMoveToProject)}
                             className={MENU_ITEM_CLASS}
                         >
                             <FolderInput className="h-4 w-4" aria-hidden="true" />
                             {moveToProjectLabel}
-                        </button>
+                        </DropdownMenu.Item>
                     )}
                     {onConvertToProject && convertToProjectLabel && (
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => runAction(onConvertToProject)}
+                        <DropdownMenu.Item
                             disabled={readOnly}
                             title={readOnly ? readOnlyHint : convertToProjectLabel}
+                            onSelect={() => runAction(onConvertToProject)}
                             className={MENU_ITEM_CLASS}
                         >
                             <FolderPlus className="h-4 w-4" aria-hidden="true" />
                             {convertToProjectLabel}
-                        </button>
+                        </DropdownMenu.Item>
                     )}
                     <div className="my-1 border-t border-border/60" role="separator" />
-                    <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => runAction(onDelete)}
+                    <DropdownMenu.Item
                         disabled={readOnly}
                         title={readOnly ? readOnlyHint : deleteLabel}
+                        onSelect={() => runAction(onDelete)}
                         className={`${MENU_ITEM_CLASS} text-destructive hover:bg-destructive/10 focus:bg-destructive/10`}
                     >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                         {deleteLabel}
-                    </button>
-                </div>,
-                document.body,
-            )}
-        </div>
+                    </DropdownMenu.Item>
+                </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+        </DropdownMenu.Root>
     );
 }

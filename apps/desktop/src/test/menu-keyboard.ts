@@ -2,7 +2,7 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
 
 export async function expectMenuArrowKeys(menu: HTMLElement): Promise<void> {
-    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)'));
+    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled):not([data-disabled])'));
     const press = async (key: string, expected: HTMLElement) => {
         expect(fireEvent.keyDown(document.activeElement ?? document.body, { key })).toBe(false);
         await waitFor(() => expect(expected).toHaveFocus());

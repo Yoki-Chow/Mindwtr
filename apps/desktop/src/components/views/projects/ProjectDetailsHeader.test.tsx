@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,7 +51,7 @@ function buildProject(overrides: Partial<Project> = {}): Project {
     };
 }
 
-const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^More options: / }));
+const openMenu = () => fireEvent.keyDown(screen.getByRole('button', { name: /^More options: / }), { key: 'Enter' });
 
 describe('ProjectDetailsHeader', () => {
     it.each([
@@ -122,7 +122,7 @@ describe('ProjectDetailsHeader', () => {
         />);
         openMenu();
         const action = screen.getByRole('menuitem', { name: 'Convert to section…' });
-        expect(action).toBeDisabled();
+        expect(action).toHaveAttribute('aria-disabled', 'true');
         expect(action).toHaveAccessibleDescription('Remove attachments first.');
         fireEvent.click(action);
         expect(onConvertToSection).not.toHaveBeenCalled();
@@ -238,7 +238,7 @@ describe('ProjectDetailsHeader', () => {
         expect(screen.queryByRole('menuitem', { name: 'Details' })).not.toBeInTheDocument();
     });
 
-    it('routes duplicate, archive, and delete through the menu and closes it on Escape', () => {
+    it('routes duplicate, archive, and delete through the menu and closes it on Escape', async () => {
         const onDuplicate = vi.fn();
         const onArchive = vi.fn();
         const onCancel = vi.fn();
@@ -287,12 +287,13 @@ describe('ProjectDetailsHeader', () => {
         expect(focusedItem).toHaveFocus();
         fireEvent.keyDown(focusedItem, { key: 'Escape' });
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'More options: Launch site' })).toHaveFocus();
+        await waitFor(() => expect(screen.getByRole('button', { name: 'More options: Launch site' })).toHaveFocus());
 
         openMenu();
         const title = screen.getByRole('textbox', { name: 'Project title' });
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
         title.focus();
-        fireEvent.mouseDown(title);
+        fireEvent.pointerDown(title);
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
         expect(title).toHaveFocus();
 
@@ -330,7 +331,7 @@ describe('ProjectDetailsHeader', () => {
 
         openMenu();
         expect(screen.queryByRole('menuitem', { name: 'Complete' })).not.toBeInTheDocument();
-        expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDisabled();
+        expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
         fireEvent.click(screen.getByRole('menuitem', { name: 'Reactivate' }));
         expect(onReactivate).toHaveBeenCalledTimes(1);
     });
@@ -359,8 +360,7 @@ describe('ProjectDetailsHeader', () => {
         openMenu();
         const menu = screen.getByRole('menu');
         expect(header).not.toContainElement(menu);
-        expect(menu.parentElement).toBe(document.body);
-        expect(menu.style.position).toBe('fixed');
+        expect(menu.closest('[data-radix-popper-content-wrapper]')?.parentElement).toBe(document.body);
         expect(screen.getByRole('menuitem', { name: 'Reactivate' })).toBeInTheDocument();
     });
 
@@ -391,7 +391,7 @@ describe('ProjectDetailsHeader', () => {
         expect(screen.getByRole('menu')).toBeInTheDocument();
         expect(header).toHaveClass('relative', 'z-30');
 
-        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(document, { key: 'Escape' });
         expect(header).not.toHaveClass('z-30');
     });
 

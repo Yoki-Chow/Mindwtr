@@ -317,7 +317,10 @@ describe('ProjectsSidebar', () => {
     it('handles arrow keys in the project context menu', async () => {
         renderSidebarWithSpy();
         fireEvent.contextMenu(screen.getByText('Alpha'));
-        await expectMenuArrowKeys(screen.getByRole('menu'));
+        const menu = screen.getByRole('menu');
+        await waitFor(() => expect(menu).toHaveFocus());
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        await expectMenuArrowKeys(menu);
     });
 
     it('keeps the native tag filter quiet while making an active tag clear', () => {

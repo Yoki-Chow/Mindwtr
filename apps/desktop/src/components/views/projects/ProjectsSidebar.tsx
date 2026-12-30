@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import * as ContextMenu from '@radix-ui/react-context-menu';
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsLeft, Folder, Plus } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { isImeComposing } from '../../../lib/ime';
@@ -9,7 +10,6 @@ import { LIST_END_GAP } from '../list/list-toolbar';
 import { getOpenTasksInProjectPageOrder, type Task, einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import { ProjectAreaDropZone } from './project-area-dnd';
-import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import {
     isProjectAreaCollapsed,
     type ProjectAreaSection,
@@ -31,6 +31,43 @@ const getProjectSelectionTarget = (target: EventTarget | null) => {
 
 const isEditableElement = (element: Element | null) =>
     element?.matches('input, textarea, select, [contenteditable="true"]') === true;
+
+const PROJECT_CONTEXT_MENU_ITEM_CLASS = 'w-full text-left px-3 py-2 rounded hover:bg-muted transition-colors focus:outline-none focus:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40';
+
+function ProjectContextMenu({ projectId, duplicateLabel, onDuplicateProject, restoreFocus, children }: {
+    projectId: string;
+    duplicateLabel: string;
+    onDuplicateProject: (projectId: string) => void;
+    restoreFocus: () => void;
+    children: ReactNode;
+}) {
+    const interactedOutsideRef = useRef(false);
+    return (
+        <ContextMenu.Root modal={false} onOpenChange={(open) => { if (open) interactedOutsideRef.current = false; }}>
+            <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+                <ContextMenu.Content
+                    className="z-50 min-w-[160px] rounded-md border border-border bg-card shadow-lg p-1 text-sm"
+                    onPointerDownOutside={() => { interactedOutsideRef.current = true; }}
+                    onCloseAutoFocus={(event) => {
+                        if (interactedOutsideRef.current) {
+                            return;
+                        }
+                        event.preventDefault();
+                        restoreFocus();
+                    }}
+                >
+                    <ContextMenu.Item
+                        className={PROJECT_CONTEXT_MENU_ITEM_CLASS}
+                        onSelect={() => onDuplicateProject(projectId)}
+                    >
+                        {duplicateLabel}
+                    </ContextMenu.Item>
+                </ContextMenu.Content>
+            </ContextMenu.Portal>
+        </ContextMenu.Root>
+    );
+}
 
 type TagOptionList = {
     list: string[];
@@ -182,9 +219,6 @@ export function ProjectsSidebar({
     ), [groupedActiveProjects, projectTaskSummaryById]);
     const allExpanded = expandable.every((id) => expanded.has(id));
     const focusedCount = focusedProjectCount;
-    const [contextMenu, setContextMenu] = useState<{ projectId: string; x: number; y: number } | null>(null);
-    const contextMenuRef = useRef<HTMLDivElement | null>(null);
-    const contextMenuReturnFocusRef = useRef<HTMLElement | null>(null);
     const createProjectInputRef = useRef<HTMLInputElement | null>(null);
     const pendingProjectSelectionRef = useRef<{ projectId: string; timeoutId: number } | null>(null);
     const projectNavigationRootRef = useRef<HTMLDivElement | null>(null);
@@ -397,21 +431,6 @@ export function ProjectsSidebar({
         }, 0);
     }, []);
 
-    const openContextMenu = useCallback((event: React.MouseEvent<HTMLDivElement>, projectId: string) => {
-        event.preventDefault();
-        event.stopPropagation();
-        contextMenuReturnFocusRef.current = projectRowRefs.current.get(projectId) ?? null;
-        setContextMenu({ projectId, x: event.clientX, y: event.clientY });
-    }, []);
-
-    const closeContextMenu = useCallback(() => {
-        setContextMenu(null);
-        const returnFocus = contextMenuReturnFocusRef.current;
-        contextMenuReturnFocusRef.current = null;
-        if (returnFocus?.isConnected) {
-            window.setTimeout(() => returnFocus.focus(), 0);
-        }
-    }, []);
     const clearPendingProjectSelection = useCallback(() => {
         if (!pendingProjectSelectionRef.current) return;
         window.clearTimeout(pendingProjectSelectionRef.current.timeoutId);
@@ -465,27 +484,6 @@ export function ProjectsSidebar({
         event.preventDefault();
         activateProject(projectId);
     }, [activateProject, shouldIgnoreProjectSelection]);
-
-    useMenuKeyboard(Boolean(contextMenu), contextMenuRef, closeContextMenu);
-
-    useEffect(() => {
-        if (!contextMenu) return;
-        const handlePointer = (event: Event) => {
-            if (contextMenuRef.current && contextMenuRef.current.contains(event.target as Node)) return;
-            contextMenuReturnFocusRef.current = null;
-            closeContextMenu();
-        };
-        window.addEventListener('mousedown', handlePointer);
-        window.addEventListener('scroll', handlePointer, true);
-        window.addEventListener('resize', handlePointer);
-        window.addEventListener('contextmenu', handlePointer);
-        return () => {
-            window.removeEventListener('mousedown', handlePointer);
-            window.removeEventListener('scroll', handlePointer, true);
-            window.removeEventListener('resize', handlePointer);
-            window.removeEventListener('contextmenu', handlePointer);
-        };
-    }, [contextMenu, closeContextMenu]);
 
     useEffect(() => () => {
         clearPendingProjectSelection();
@@ -725,6 +723,12 @@ export function ProjectsSidebar({
                                             return (
                                                 <SortableProjectRow key={project.id} projectId={project.id} section="active" dragLabel={t('taskEdit.dragChecklistItem')}>
                                                     {({ handle, isDragging, isTaskOver }) => (
+                                                    <ProjectContextMenu
+                                                        projectId={project.id}
+                                                        duplicateLabel={t('projects.duplicate')}
+                                                        onDuplicateProject={onDuplicateProject}
+                                                        restoreFocus={() => projectRowRefs.current.get(project.id)?.focus()}
+                                                    >
                                                 <div
                                                     className={cn(
                                                         "group rounded-lg cursor-pointer transition-colors text-sm",
@@ -736,7 +740,6 @@ export function ProjectsSidebar({
                                                     )}
                                                     onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                     onClick={(event) => handleProjectClick(event, project.id)}
-                                                    onContextMenu={(event) => openContextMenu(event, project.id)}
                                                 >
                                                     <div
                                                         className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background"
@@ -829,6 +832,7 @@ export function ProjectsSidebar({
                                                         </ul>
                                                     )}
                                                 </div>
+                                                    </ProjectContextMenu>
                                                     )}
                                                 </SortableProjectRow>
                                             );
@@ -883,6 +887,12 @@ export function ProjectsSidebar({
                                                             {areaProjects.map((project) => (
                                                             <SortableProjectRow key={project.id} projectId={project.id} section="deferred" dragLabel={t('taskEdit.dragChecklistItem')}>
                                                                 {({ handle, isDragging, isTaskOver }) => (
+                                                                <ProjectContextMenu
+                                                                    projectId={project.id}
+                                                                    duplicateLabel={t('projects.duplicate')}
+                                                                    onDuplicateProject={onDuplicateProject}
+                                                                    restoreFocus={() => projectRowRefs.current.get(project.id)?.focus()}
+                                                                >
                                                                     <div
                                                                     className={cn(
                                                                         "group rounded-lg cursor-pointer transition-colors text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
@@ -900,10 +910,6 @@ export function ProjectsSidebar({
                                                                     ref={(row) => setProjectRowRef(project.id, row)}
                                                                     onFocus={(event) => handleProjectFocus(event, project.id)}
                                                                     onBlur={handleProjectBlur}
-                                                                    onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
-                                                                    onClick={(event) => handleProjectClick(event, project.id)}
-                                                                    onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
-                                                                    onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                     >
                                                                         <div className="flex items-center gap-2 px-2 py-2">
                                                                             <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
@@ -924,6 +930,7 @@ export function ProjectsSidebar({
                                                                             </span>
                                                                         </div>
                                                                     </div>
+                                                                </ProjectContextMenu>
                                                                 )}
                                                             </SortableProjectRow>
                                                             ))}
@@ -979,6 +986,12 @@ export function ProjectsSidebar({
                                                             {areaProjects.map((project) => (
                                                                 <SortableProjectRow key={project.id} projectId={project.id} section="archived" dragLabel={t('taskEdit.dragChecklistItem')}>
                                                                     {({ handle, isDragging }) => (
+                                                                    <ProjectContextMenu
+                                                                        projectId={project.id}
+                                                                        duplicateLabel={t('projects.duplicate')}
+                                                                        onDuplicateProject={onDuplicateProject}
+                                                                        restoreFocus={() => projectRowRefs.current.get(project.id)?.focus()}
+                                                                    >
                                                                         <div
                                                                             className={cn(
                                                                                 "group rounded-lg cursor-pointer transition-colors text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
@@ -998,7 +1011,6 @@ export function ProjectsSidebar({
                                                                             onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                                             onClick={(event) => handleProjectClick(event, project.id)}
                                                                             onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
-                                                                            onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                         >
                                                                             <div className="flex items-center gap-2 px-2 py-2">
                                                                                 <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
@@ -1020,6 +1032,7 @@ export function ProjectsSidebar({
                                                                                 </span>
                                                                             </div>
                                                                         </div>
+                                                                    </ProjectContextMenu>
                                                                     )}
                                                                 </SortableProjectRow>
                                                             ))}
@@ -1057,27 +1070,6 @@ export function ProjectsSidebar({
                 )}
                 <div data-list-end className={LIST_END_GAP} aria-hidden="true" />
             </div>
-
-            {contextMenu && (
-                <div
-                    ref={contextMenuRef}
-                    role="menu"
-                    className="fixed z-50 min-w-[160px] rounded-md border border-border bg-card shadow-lg p-1 text-sm"
-                    style={{ top: contextMenu.y, left: contextMenu.x }}
-                >
-                    <button
-                        type="button"
-                        role="menuitem"
-                        className="w-full text-left px-3 py-2 rounded hover:bg-muted transition-colors focus:outline-none focus:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40"
-                        onClick={() => {
-                            onDuplicateProject(contextMenu.projectId);
-                            closeContextMenu();
-                        }}
-                    >
-                        {t('projects.duplicate')}
-                    </button>
-                </div>
-            )}
         </div>
     );
 }

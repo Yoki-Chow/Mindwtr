@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { CheckSquare, Filter, List, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { formatListItemCount, tFallback, type TaskSortBy } from '@mindwtr/core';
@@ -71,6 +71,7 @@ export function ListHeader({
 }: ListHeaderProps) {
     const isFocusMode = useIsFocusMode();
     const [overflowOpen, setOverflowOpen] = useState(false);
+    const closedByDismissRef = useRef(false);
     const moreOptionsLabel = tFallback(t, 'taskEdit.moreOptions', 'More options');
     const detailsLabel = showListDetails
         ? tFallback(t, 'list.hideDetails', 'Hide details')
@@ -158,7 +159,7 @@ export function ListHeader({
                         </ToolbarButton>
                     )}
                     {onNewSomedaySection && (
-                        <DropdownMenu.Root modal={false} open={overflowOpen} onOpenChange={setOverflowOpen}>
+                        <DropdownMenu.Root modal={false} open={overflowOpen} onOpenChange={(open) => { if (open) closedByDismissRef.current = false; setOverflowOpen(open); }}>
                             <DropdownMenu.Trigger asChild>
                                 <button
                                     type="button"
@@ -175,6 +176,12 @@ export function ListHeader({
                                     side="bottom"
                                     align="end"
                                     sideOffset={8}
+                                    onEscapeKeyDown={() => { closedByDismissRef.current = true; }}
+                                    onPointerDownOutside={() => { closedByDismissRef.current = true; }}
+                                    onFocusOutside={() => { closedByDismissRef.current = true; }}
+                                    onCloseAutoFocus={(event) => {
+                                        if (!closedByDismissRef.current) event.preventDefault();
+                                    }}
                                     className="z-50 w-48 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
                                 >
                                     <DropdownMenu.Item
