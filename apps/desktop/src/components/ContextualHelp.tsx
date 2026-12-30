@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { HelpCircle, ExternalLink, X } from 'lucide-react';
 import { getOnboardingGuideUrl, ONBOARDING_TOPIC_COPY, type OnboardingTopic } from '@mindwtr/core';
 import { dismissDesktopOnboardingHint, isDesktopOnboardingHintDismissed } from '../lib/desktop-onboarding-events';
@@ -28,11 +29,27 @@ function TopicHelp({ topic, t, autoReveal }: Props) {
     return (
         <aside className="py-1" aria-label={label}>
             <div className="flex items-center justify-between gap-2">
-                <button type="button" className={controlClass} aria-label={label} title={label} aria-expanded={expanded} aria-controls={expanded ? id : undefined}
-                    onClick={() => expanded ? close() : setExpanded(true)}>
-                    <HelpCircle size={16} aria-hidden="true" />
-                    {expanded && label}
-                </button>
+                <TooltipPrimitive.Provider delayDuration={300}>
+                    <TooltipPrimitive.Root>
+                        <TooltipPrimitive.Trigger asChild>
+                            <button type="button" className={controlClass} aria-label={label} aria-expanded={expanded} aria-controls={expanded ? id : undefined}
+                                onClick={() => expanded ? close() : setExpanded(true)}>
+                                <HelpCircle size={16} aria-hidden="true" />
+                                {expanded && label}
+                            </button>
+                        </TooltipPrimitive.Trigger>
+                        <TooltipPrimitive.Portal>
+                            <TooltipPrimitive.Content
+                                side="bottom"
+                                align="start"
+                                collisionPadding={8}
+                                className="z-[80] max-w-xs rounded-md border border-border bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md"
+                            >
+                                {label}
+                            </TooltipPrimitive.Content>
+                        </TooltipPrimitive.Portal>
+                    </TooltipPrimitive.Root>
+                </TooltipPrimitive.Provider>
                 {expanded && <button type="button" className={controlClass} aria-label={t('common.dismiss')} onClick={close}>
                     <X size={16} aria-hidden="true" />
                 </button>}
