@@ -676,6 +676,28 @@ export function TaskQuickActionMenu({
         };
     }, [activePanel, cancelHoverOpen, onClose]);
 
+    useEffect(() => {
+        const handleMenuFocusIn = (event: FocusEvent) => {
+            const target = event.target;
+            const related = event.relatedTarget;
+            if (!(target instanceof HTMLElement) || !(related instanceof HTMLElement)) return;
+            const targetIsMenuContent = target === menuRef.current;
+            const targetInMenu = targetIsMenuContent || Boolean(menuRef.current?.contains(target));
+            if (!targetInMenu) return;
+            if (panelRef.current?.contains(related)) {
+                if (targetIsMenuContent || target.matches(':hover')) {
+                    related.focus();
+                }
+                return;
+            }
+            if (!targetIsMenuContent && target.matches(':hover')) {
+                menuRef.current?.focus();
+            }
+        };
+        window.addEventListener('focusin', handleMenuFocusIn, true);
+        return () => window.removeEventListener('focusin', handleMenuFocusIn, true);
+    }, []);
+
     const menuPosition = {
         left: clamp(
             x,
@@ -1200,7 +1222,7 @@ export function TaskQuickActionMenu({
                             closedByDismissRef.current = true;
                         }}
                         onCloseAutoFocus={(event) => event.preventDefault()}
-                        className="z-50 w-56 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl focus:outline-none"
+                        className="z-50 max-h-[var(--radix-popper-available-height)] w-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl focus:outline-none"
                     >
                 {!readOnly && focusAction && renderMenuAction({
                     icon: (
