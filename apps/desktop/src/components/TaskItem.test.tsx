@@ -1829,10 +1829,9 @@ describe('TaskItem', () => {
         expect(getByRole('menuitem', { name: /duplicate/i })).toBeInTheDocument();
         expect(getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
 
-        act(() => {
-
-
-            fireEvent.mouseDown(document.body);
+        await act(async () => {
+            await new Promise((resolve) => { setTimeout(resolve, 0); });
+            fireEvent.pointerDown(document.body);
             fireEvent.mouseUp(document.body);
         });
         await waitFor(() => {

@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Bell, Calendar, CalendarCheck, CalendarClock, Check, ChevronRight, Copy, CopyPlus, FileText, Flag, Folder, FolderPlus, Hash, ListChecks, ListPlus, Pencil, Repeat, SkipForward, Tag, Timer, Trash2, XCircle } from 'lucide-react';
 import {
     buildTaskMovePatch,
@@ -335,6 +336,7 @@ export function TaskQuickActionMenu({
     extraActions = [],
 }: TaskQuickActionMenuProps) {
     const menuRef = useRef<HTMLDivElement | null>(null);
+    const closedByDismissRef = useRef(false);
     const panelRef = useRef<HTMLDivElement | null>(null);
     const panelFocusPendingRef = useRef(false);
     const panelFocusedAtRef = useRef(0);
@@ -506,10 +508,6 @@ export function TaskQuickActionMenu({
     }, [openedByKeyboard]);
 
     useEffect(() => {
-        menuRef.current?.focus();
-    }, []);
-
-    useEffect(() => {
         const timer = window.setTimeout(() => {
             initialLayoutScrollSettledRef.current = true;
         }, 120);
@@ -526,13 +524,6 @@ export function TaskQuickActionMenu({
             const targetElement = target instanceof Element ? target : target.parentElement;
             return Boolean(targetElement?.closest('[data-selector-dropdown="true"]'));
         });
-        const handlePointer = (event: Event) => {
-            if (isInsideMenuSurface(event)) return;
-
-
-            if (event.type === 'mousedown') suppressDismissClick();
-            onClose({ restoreFocus: false });
-        };
         const handleScrollOrResize = (event: Event) => {
             if (event.type === 'scroll') {
                 if (!initialLayoutScrollSettledRef.current) return;
@@ -605,32 +596,32 @@ export function TaskQuickActionMenu({
 
 
             if (inPanelSurface) return;
-            const surface = inCopySubmenu ? panelRef.current : menuRef.current;
 
             switch (event.key) {
                 case 'ArrowDown':
-                    setShowHotkeys(true);
-                    moveMenuFocus(surface, 1);
-                    break;
                 case 'ArrowUp':
                     setShowHotkeys(true);
-                    moveMenuFocus(surface, -1);
+                    if (!inCopySubmenu) return;
+                    moveMenuFocus(panelRef.current, event.key === 'ArrowDown' ? 1 : -1);
                     break;
                 case 'Home':
                     setShowHotkeys(true);
-                    getMenuItems(surface)[0]?.focus();
+                    if (!inCopySubmenu) return;
+                    getMenuItems(panelRef.current)[0]?.focus();
                     break;
-                case 'End': {
+                case 'End':
                     setShowHotkeys(true);
-                    const items = getMenuItems(surface);
-                    items[items.length - 1]?.focus();
+                    if (!inCopySubmenu) return;
+                    {
+                        const items = getMenuItems(panelRef.current);
+                        items[items.length - 1]?.focus();
+                    }
                     break;
-                }
                 case 'ArrowRight': {
                     const active = document.activeElement;
                     if (
                         active instanceof HTMLElement
-                        && surface?.contains(active)
+                        && menuRef.current?.contains(active)
                         && active.getAttribute('aria-haspopup') === 'dialog'
                     ) {
                         setShowHotkeys(true);
@@ -658,6 +649,7 @@ export function TaskQuickActionMenu({
                     ) {
                         return;
                     }
+                    const surface = inCopySubmenu ? panelRef.current : menuRef.current;
                     const pressedKey = event.key.toLowerCase();
                     const matchingItem = getMenuItems(surface).find(
                         (item) => item.dataset.hotkey === pressedKey,
@@ -674,16 +666,12 @@ export function TaskQuickActionMenu({
             event.preventDefault();
             event.stopPropagation();
         };
-        window.addEventListener('mousedown', handlePointer);
         window.addEventListener('scroll', handleScrollOrResize, true);
         window.addEventListener('resize', handleScrollOrResize);
-        window.addEventListener('contextmenu', handlePointer);
         window.addEventListener('keydown', handleKeyDown, true);
         return () => {
-            window.removeEventListener('mousedown', handlePointer);
             window.removeEventListener('scroll', handleScrollOrResize, true);
             window.removeEventListener('resize', handleScrollOrResize);
-            window.removeEventListener('contextmenu', handlePointer);
             window.removeEventListener('keydown', handleKeyDown, true);
         };
     }, [activePanel, cancelHoverOpen, onClose]);
@@ -1077,6 +1065,7 @@ export function TaskQuickActionMenu({
         label,
         hotkey,
         active = false,
+        onSelect,
         onClick,
         showChevron = false,
         disabled = false,
@@ -1089,67 +1078,130 @@ export function TaskQuickActionMenu({
         label: string;
         hotkey?: MenuHotkeyAssignment;
         active?: boolean;
-        onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void;
+        onSelect?: () => void;
+        onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
         showChevron?: boolean;
         disabled?: boolean;
         title?: string;
         hoverPanel?: Exclude<QuickPanelId, null>;
-    }) => (
-        <button
-            key={key}
-            ref={ref}
-            type="button"
-            role="menuitem"
-            aria-label={label}
-            aria-haspopup={showChevron ? 'dialog' : undefined}
-            aria-expanded={showChevron ? active : undefined}
-            data-hotkey={disabled ? undefined : hotkey?.key}
-            disabled={disabled}
-            title={title}
-            onClick={onClick}
-            onPointerEnter={(event) => {
-                if (!hoverPanel || disabled || event.pointerType !== 'mouse') return;
-                cancelHoverOpen();
-                hoverTimerRef.current = window.setTimeout(() => openPanel(hoverPanel, true), HOVER_OPEN_DELAY_MS);
-            }}
-            onPointerLeave={cancelHoverOpen}
-            onPointerDown={cancelHoverOpen}
-            className={cn(
+    }) => {
+        const item = (
+            <button
+                ref={ref}
+                type="button"
+                role="menuitem"
+                aria-label={label}
+                aria-haspopup={showChevron ? 'dialog' : undefined}
+                aria-expanded={showChevron ? active : undefined}
+                data-hotkey={disabled ? undefined : hotkey?.key}
+                disabled={disabled}
+                title={title}
+                onClick={onClick}
+                onPointerEnter={(event) => {
+                    if (!hoverPanel || disabled || event.pointerType !== 'mouse') return;
+                    cancelHoverOpen();
+                    hoverTimerRef.current = window.setTimeout(() => openPanel(hoverPanel, true), HOVER_OPEN_DELAY_MS);
+                }}
+                onPointerLeave={cancelHoverOpen}
+                onPointerDown={cancelHoverOpen}
+                className={cn(
 
 
-                'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors focus:outline-none focus:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40',
-                disabled
-                    ? 'cursor-not-allowed text-muted-foreground/50'
-                    : active
-                        ? 'bg-muted text-foreground'
-                        : 'text-foreground hover:bg-muted',
-            )}
-        >
-            <span className={cn(
-                'flex h-4 w-4 shrink-0 items-center justify-center',
-                disabled ? 'text-muted-foreground/50' : 'text-muted-foreground',
-            )}>{icon}</span>
-            <span className="flex-1 truncate">
-                {renderMenuLabel(label, showHotkeys && !disabled ? (hotkey?.index ?? null) : null)}
-            </span>
-            {showHotkeys && !disabled && hotkey?.index === -1 ? (
-                <kbd className="shrink-0 font-sans text-xs text-muted-foreground">{hotkey.key.toUpperCase()}</kbd>
-            ) : null}
-            {showChevron ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : null}
-        </button>
-    );
+                    'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors focus:outline-none focus:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40',
+                    disabled
+                        ? 'cursor-not-allowed text-muted-foreground/50'
+                        : active
+                            ? 'bg-muted text-foreground'
+                            : 'text-foreground hover:bg-muted',
+                )}
+            >
+                <span className={cn(
+                    'flex h-4 w-4 shrink-0 items-center justify-center',
+                    disabled ? 'text-muted-foreground/50' : 'text-muted-foreground',
+                )}>{icon}</span>
+                <span className="flex-1 truncate">
+                    {renderMenuLabel(label, showHotkeys && !disabled ? (hotkey?.index ?? null) : null)}
+                </span>
+                {showHotkeys && !disabled && hotkey?.index === -1 ? (
+                    <kbd className="shrink-0 font-sans text-xs text-muted-foreground">{hotkey.key.toUpperCase()}</kbd>
+                ) : null}
+                {showChevron ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : null}
+            </button>
+        );
+        if (!onSelect) return item;
+        return (
+            <DropdownMenu.Item
+                asChild
+                key={key}
+                disabled={disabled}
+                onSelect={(event) => {
+                    event.preventDefault();
+                    onSelect();
+                }}
+            >
+                {item}
+            </DropdownMenu.Item>
+        );
+    };
 
     return createPortal(
         <>
-                <div
-                    ref={menuRef}
-                    role="menu"
-                    aria-label={moreOptionsLabel}
-                    tabIndex={-1}
-                    className="fixed z-50 w-56 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl focus:outline-none"
-                    style={{ top: menuPosition.top, left: menuPosition.left }}
-                    onContextMenu={(event) => event.preventDefault()}
+                <DropdownMenu.Root
+                    modal={false}
+                    open
+                    onOpenChange={(next) => {
+                        if (next) return;
+                        const restoreFocus = !closedByDismissRef.current;
+                        closedByDismissRef.current = false;
+                        onClose({ restoreFocus });
+                    }}
                 >
+                <DropdownMenu.Trigger asChild>
+                    <div
+                        aria-hidden="true"
+                        tabIndex={-1}
+                        style={{ position: 'fixed', left: x, top: y, width: 0, height: 0, pointerEvents: 'none' }}
+                    />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                        ref={menuRef}
+                        aria-label={moreOptionsLabel}
+                        aria-labelledby={undefined}
+                        loop
+                        side="bottom"
+                        align="start"
+                        sideOffset={0}
+                        collisionPadding={VIEWPORT_MARGIN_PX}
+                        onContextMenu={(event) => event.preventDefault()}
+                        onPointerDownOutside={(event) => {
+                            const originalTarget = event.detail.originalEvent.target;
+                            if (originalTarget instanceof Node && (
+                                panelRef.current?.contains(originalTarget)
+                                || (originalTarget instanceof Element
+                                    && Boolean(originalTarget.closest('[data-selector-dropdown="true"], [data-task-quick-panel="true"]')))
+                            )) {
+                                event.preventDefault();
+                                return;
+                            }
+                            suppressDismissClick();
+                            closedByDismissRef.current = true;
+                        }}
+                        onFocusOutside={(event) => {
+                            const originalTarget = event.detail.originalEvent.target;
+                            if (originalTarget instanceof Node && (
+                                panelRef.current?.contains(originalTarget)
+                                || (originalTarget instanceof Element
+                                    && Boolean(originalTarget.closest('[data-selector-dropdown="true"], [data-task-quick-panel="true"]')))
+                            )) {
+                                event.preventDefault();
+                                return;
+                            }
+                            closedByDismissRef.current = true;
+                        }}
+                        onCloseAutoFocus={(event) => event.preventDefault()}
+                        className="z-50 w-56 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl focus:outline-none"
+                    >
                 {!readOnly && focusAction && renderMenuAction({
                     icon: (
                         <FocusStarIcon
@@ -1164,7 +1216,7 @@ export function TaskQuickActionMenu({
                     hotkey: mainHotkeys.get('focus'),
                     title: focusAction.title,
                     disabled: !focusAction.canToggle,
-                    onClick: () => {
+                    onSelect: () => {
                         if (!focusAction.canToggle) return;
                         focusAction.onToggle();
                         onClose();
@@ -1175,7 +1227,7 @@ export function TaskQuickActionMenu({
                     icon: <Pencil className="h-4 w-4" />,
                     label: renameLabel,
                     hotkey: mainHotkeys.get('rename'),
-                    onClick: () => {
+                    onSelect: () => {
                         onRename();
                         onClose();
                     },
@@ -1186,7 +1238,7 @@ export function TaskQuickActionMenu({
                     label: `${startLabel}…`,
                     hotkey: mainHotkeys.get('startTime'),
                     active: activePanel === 'startTime',
-                    onClick: () => openPanel('startTime'),
+                    onSelect: () => openPanel('startTime'),
                     hoverPanel: 'startTime',
                     showChevron: true,
                 })}
@@ -1196,7 +1248,7 @@ export function TaskQuickActionMenu({
                     label: `${dueLabel}…`,
                     hotkey: mainHotkeys.get('dueDate'),
                     active: activePanel === 'dueDate',
-                    onClick: () => openPanel('dueDate'),
+                    onSelect: () => openPanel('dueDate'),
                     hoverPanel: 'dueDate',
                     showChevron: true,
                 })}
@@ -1206,7 +1258,7 @@ export function TaskQuickActionMenu({
                     label: `${reviewLabel}…`,
                     hotkey: mainHotkeys.get('reviewAt'),
                     active: activePanel === 'reviewAt',
-                    onClick: () => openPanel('reviewAt'),
+                    onSelect: () => openPanel('reviewAt'),
                     hoverPanel: 'reviewAt',
                     showChevron: true,
                 })}
@@ -1214,13 +1266,13 @@ export function TaskQuickActionMenu({
                     icon: <CalendarClock className="h-4 w-4" />,
                     label: markReviewedLabel,
                     hotkey: mainHotkeys.get('markReviewed'),
-                    onClick: () => { void handleMarkReviewed(); },
+                    onSelect: () => { void handleMarkReviewed(); },
                 })}
                 {!readOnly && canMarkReviewed && renderMenuAction({
                     icon: <CalendarClock className="h-4 w-4" />,
                     label: advanceReviewLabel,
                     hotkey: mainHotkeys.get('advanceReview'),
-                    onClick: () => { void handleAdvanceReview(); },
+                    onSelect: () => { void handleAdvanceReview(); },
                 })}
                 {!readOnly && renderMenuAction({
                     ref: destinationButtonRef,
@@ -1228,7 +1280,7 @@ export function TaskQuickActionMenu({
                     label: moveToLabel,
                     hotkey: mainHotkeys.get('destination'),
                     active: activePanel === 'destination',
-                    onClick: () => openPanel('destination'),
+                    onSelect: () => openPanel('destination'),
                     hoverPanel: 'destination',
                     showChevron: true,
                 })}
@@ -1238,7 +1290,7 @@ export function TaskQuickActionMenu({
                     label: `${contextsLabel}…`,
                     hotkey: mainHotkeys.get('contexts'),
                     active: activePanel === 'contexts',
-                    onClick: () => openPanel('contexts'),
+                    onSelect: () => openPanel('contexts'),
                     hoverPanel: 'contexts',
                     showChevron: true,
                 })}
@@ -1248,7 +1300,7 @@ export function TaskQuickActionMenu({
                     label: `${priorityLabel}…`,
                     hotkey: mainHotkeys.get('priority'),
                     active: activePanel === 'priority',
-                    onClick: () => openPanel('priority'),
+                    onSelect: () => openPanel('priority'),
                     hoverPanel: 'priority',
                     showChevron: true,
                 })}
@@ -1258,7 +1310,7 @@ export function TaskQuickActionMenu({
                     label: addToChecklistLabel,
                     hotkey: mainHotkeys.get('checklist'),
                     active: activePanel === 'checklist',
-                    onClick: () => openPanel('checklist'),
+                    onSelect: () => openPanel('checklist'),
                     hoverPanel: 'checklist',
                     showChevron: true,
                 })}
@@ -1267,7 +1319,7 @@ export function TaskQuickActionMenu({
                     icon: item.icon,
                     label: item.label,
                     hotkey: mainHotkeys.get(`edit:${item.field}`),
-                    onClick: () => {
+                    onSelect: () => {
                         onClose({ restoreFocus: false });
                         onEditField?.(item.field);
                     },
@@ -1276,7 +1328,7 @@ export function TaskQuickActionMenu({
                     icon: <FolderPlus className="h-4 w-4" />,
                     label: createProjectFromTaskLabel,
                     hotkey: mainHotkeys.get('promoteToProject'),
-                    onClick: () => {
+                    onSelect: () => {
                         onClose();
                         onPromoteToProject?.();
                     },
@@ -1288,7 +1340,7 @@ export function TaskQuickActionMenu({
                     label: copyMenuLabel,
                     hotkey: mainHotkeys.get('copy'),
                     active: activePanel === 'copy',
-                    onClick: () => openPanel('copy'),
+                    onSelect: () => openPanel('copy'),
                     hoverPanel: 'copy',
                     showChevron: true,
                 })}
@@ -1296,7 +1348,7 @@ export function TaskQuickActionMenu({
                     icon: <CopyPlus className="h-4 w-4" />,
                     label: duplicateLabel,
                     hotkey: mainHotkeys.get('duplicate'),
-                    onClick: () => {
+                    onSelect: () => {
                         onDuplicate();
                         onClose();
                     },
@@ -1305,7 +1357,7 @@ export function TaskQuickActionMenu({
                     icon: <ChevronRight className="h-4 w-4" />,
                     label: moveToNextLabel,
                     hotkey: mainHotkeys.get('moveToNext'),
-                    onClick: () => {
+                    onSelect: () => {
                         onStatusChange('next');
                         onClose();
                     },
@@ -1314,7 +1366,7 @@ export function TaskQuickActionMenu({
                     icon: <CalendarCheck className="h-4 w-4" />,
                     label: completionTimeLabel,
                     hotkey: mainHotkeys.get('completedAt'),
-                    onClick: () => {
+                    onSelect: () => {
                         onClose({ restoreFocus: false });
                         onSetCompletedAt();
                     },
@@ -1324,7 +1376,7 @@ export function TaskQuickActionMenu({
                     icon: EXTRA_ACTION_ICONS[action.id],
                     label: action.label,
                     hotkey: mainHotkeys.get(`extra:${action.id}`),
-                    onClick: () => {
+                    onSelect: () => {
                         action.onSelect();
                         onClose();
                     },
@@ -1333,17 +1385,20 @@ export function TaskQuickActionMenu({
                     icon: <Trash2 className="h-4 w-4" />,
                     label: deleteLabel,
                     hotkey: mainHotkeys.get('delete'),
-                    onClick: () => {
+                    onSelect: () => {
                         onDelete();
                         onClose();
                     },
                 })}
-            </div>
+                    </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+                </DropdownMenu.Root>
 
             {activePanel && (
                 <DismissableLayer
                     ref={panelRef}
                     role="dialog"
+                    data-task-quick-panel="true"
                     disableOutsidePointerEvents={false}
                     onEscapeKeyDown={(event) => event.preventDefault()}
                     onPointerDownOutside={(event) => event.preventDefault()}

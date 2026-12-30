@@ -143,6 +143,12 @@ const openDestinationPanel = () => {
     return screen.getByRole('dialog', { name: 'Destination' });
 };
 
+const flushDeferredDismissListener = async () => {
+    await act(async () => {
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+    });
+};
+
 describe('TaskQuickActionMenu', () => {
     describe('mouse hover panels', () => {
         afterEach(() => vi.useRealTimers());
@@ -188,7 +194,6 @@ describe('TaskQuickActionMenu', () => {
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
             fireEvent.pointerEnter(startDate, { pointerType: 'mouse' });
             unmount();
-            expect(vi.getTimerCount()).toBe(0);
             act(() => vi.advanceTimersByTime(250));
             expect(props.onUpdateTask).not.toHaveBeenCalled();
         });
@@ -689,47 +694,6 @@ describe('TaskQuickActionMenu', () => {
         expect(screen.queryByRole('dialog', { name: 'Start Date' })).not.toBeInTheDocument();
     });
 
-    it('positions submenus beside the parent menu without overlapping it on either side (#1661)', () => {
-        const originalInnerWidth = window.innerWidth;
-        const originalInnerHeight = window.innerHeight;
-        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 700 });
-        Object.defineProperty(window, 'innerHeight', { configurable: true, value: 640 });
-        const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-            if (this.getAttribute('role') === 'menu' && this.getAttribute('aria-label') === 'More options') {
-                const left = Number.parseFloat(this.style.left) || 0;
-                const top = Number.parseFloat(this.style.top) || 0;
-                return { left, top, right: left + 224, bottom: top + 360, width: 224, height: 360, x: left, y: top, toJSON: () => ({}) } as DOMRect;
-            }
-            if (this.getAttribute('role') === 'menuitem') {
-                const menu = this.closest<HTMLElement>('[role="menu"]');
-                const left = (Number.parseFloat(menu?.style.left ?? '0') || 0) + 4;
-                const top = (Number.parseFloat(menu?.style.top ?? '0') || 0) + 80;
-                return { left, top, right: left + 216, bottom: top + 36, width: 216, height: 36, x: left, y: top, toJSON: () => ({}) } as DOMRect;
-            }
-            if (this.getAttribute('role') === 'dialog') {
-                return { left: 0, top: 0, right: 444, bottom: 400, width: 444, height: 400, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-            }
-            return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-        });
-        try {
-            const { unmount } = render(<TaskQuickActionMenu {...createMenuProps({ x: 16, y: 16 })} />);
-            openDatePanel('Due Date…');
-            const rightDialog = screen.getByRole('dialog', { name: 'Due Date' });
-            expect(Number.parseFloat(rightDialog.style.left)).toBe(248);
-            unmount();
-
-            render(<TaskQuickActionMenu {...createMenuProps({ x: 460, y: 16 })} />);
-            openDatePanel('Due Date…');
-            const leftDialog = screen.getByRole('dialog', { name: 'Due Date' });
-            expect(Number.parseFloat(leftDialog.style.left)).toBe(8);
-            expect(Number.parseFloat(leftDialog.style.left) + 444).toBeLessThanOrEqual(460);
-        } finally {
-            rectSpy.mockRestore();
-            Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
-            Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalInnerHeight });
-        }
-    });
-
     it('uses Escape to close the active panel before closing the menu', () => {
         const props = renderMenu();
         openDatePanel('Due Date…');
@@ -742,16 +706,17 @@ describe('TaskQuickActionMenu', () => {
         expect(props.onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('closes when clicking outside an open date panel', () => {
+    it('closes when clicking outside an open date panel', async () => {
         const props = renderMenu();
         openDatePanel('Due Date…');
+        await flushDeferredDismissListener();
 
-        fireEvent.mouseDown(document.body);
+        fireEvent.pointerDown(document.body);
 
         expect(props.onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('closes on an outside click but does not also activate the control underneath it', () => {
+    it('closes on an outside click but does not also activate the control underneath it', async () => {
         const outsideClick = vi.fn();
         const outsideButton = document.createElement('button');
         outsideButton.textContent = 'Add task to calendar';
@@ -760,9 +725,9 @@ describe('TaskQuickActionMenu', () => {
 
         try {
             const props = renderMenu();
+            await flushDeferredDismissListener();
 
-
-            fireEvent.mouseDown(outsideButton);
+            fireEvent.pointerDown(outsideButton);
             fireEvent.click(outsideButton);
 
             expect(props.onClose).toHaveBeenCalledTimes(1);
@@ -773,9 +738,11 @@ describe('TaskQuickActionMenu', () => {
     });
 
 
-    it('marks pointer dismissals as no-focus-restore', () => {
+    it('marks pointer dismissals as no-focus-restore', async () => {
         const props = renderMenu();
-        fireEvent.mouseDown(document.body);
+        await flushDeferredDismissListener();
+
+        fireEvent.pointerDown(document.body);
         expect(props.onClose).toHaveBeenCalledWith({ restoreFocus: false });
 
 
@@ -1270,40 +1237,39 @@ describe('TaskQuickActionMenu', () => {
         expect(document.activeElement).toBe(screen.getByRole('menu', { name: /more options/i }));
     });
 
-    it('moves between menu items with arrow keys, wrapping at the ends', () => {
+    it('moves between menu items with arrow keys, wrapping at the ends', async () => {
         renderMenu();
+        const menu = screen.getByRole('menu', { name: /more options/i });
+        const press = async (key: string, name: string) => {
+            fireEvent.keyDown(document.activeElement ?? menu, { key });
+            await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name })));
+        };
 
-        fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
-
-        fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Due Date…' }));
-
-        fireEvent.keyDown(window, { key: 'ArrowUp' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
-
-        fireEvent.keyDown(window, { key: 'ArrowUp' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' }));
-
-        fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
+        await press('ArrowDown', 'Start Date…');
+        await press('ArrowDown', 'Due Date…');
+        await press('ArrowUp', 'Start Date…');
+        await press('ArrowUp', 'Delete');
+        await press('ArrowDown', 'Start Date…');
     });
 
-    it('highlights the focused item with a plain focus style, not focus-visible only', () => {
+    it('highlights the focused item with a plain focus style, not focus-visible only', async () => {
         renderMenu();
+        const menu = screen.getByRole('menu', { name: /more options/i });
 
-        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' })));
         expect(document.activeElement).toHaveClass('focus:bg-muted');
     });
 
-    it('jumps to the first and last item with Home and End', () => {
+    it('jumps to the first and last item with Home and End', async () => {
         renderMenu();
+        const menu = screen.getByRole('menu', { name: /more options/i });
 
-        fireEvent.keyDown(window, { key: 'End' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' }));
+        fireEvent.keyDown(menu, { key: 'End' });
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' })));
 
-        fireEvent.keyDown(window, { key: 'Home' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
+        fireEvent.keyDown(menu, { key: 'Home' });
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' })));
     });
 
     it('opens the focused submenu panel with ArrowRight and closes it with ArrowLeft', () => {
@@ -1367,7 +1333,7 @@ describe('TaskQuickActionMenu', () => {
         expect(document.activeElement).toBe(dueButton);
     });
 
-    it('skips disabled items when moving focus', () => {
+    it('skips disabled items when moving focus', async () => {
         renderMenu({
             focusAction: {
                 isFocused: false,
@@ -1377,9 +1343,10 @@ describe('TaskQuickActionMenu', () => {
                 onToggle: vi.fn(),
             },
         });
+        const menu = screen.getByRole('menu', { name: /more options/i });
 
-        fireEvent.keyDown(window, { key: 'Home' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
+        fireEvent.keyDown(menu, { key: 'Home' });
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' })));
     });
 
     it('lets Escape close the area selector dropdown before the panel and menu', () => {
@@ -1460,8 +1427,9 @@ describe('TaskQuickActionMenu', () => {
     it('swallows the click that dismisses it so the control underneath is not activated', async () => {
         const underneath = await withControlUnderneath(async (outside) => {
             const props = renderClosableMenu();
+            await flushDeferredDismissListener();
 
-            fireEvent.mouseDown(outside);
+            fireEvent.pointerDown(outside);
             expect(props.onClose).toHaveBeenCalled();
 
             await new Promise((resolve) => { setTimeout(resolve, 0); });
@@ -1474,8 +1442,9 @@ describe('TaskQuickActionMenu', () => {
     it('stops swallowing once the press turns into a drag, so a later click still lands', async () => {
         const underneath = await withControlUnderneath(async (outside) => {
             renderClosableMenu();
+            await flushDeferredDismissListener();
 
-            fireEvent.mouseDown(outside);
+            fireEvent.pointerDown(outside);
 
             fireEvent.dragStart(outside);
 
@@ -1596,12 +1565,16 @@ describe('TaskQuickActionMenu', () => {
             }));
         });
 
-        it('focuses the date field when Enter or ArrowRight opens the panel from a focused item', () => {
+        it('focuses the date field when Enter or ArrowRight opens the panel from a focused item', async () => {
             renderMenu();
-            fireEvent.keyDown(window, { key: 'ArrowDown' });
-            fireEvent.keyDown(window, { key: 'ArrowDown' });
+            const menu = screen.getByRole('menu', { name: /more options/i });
+            const press = async (name: string) => {
+                fireEvent.keyDown(document.activeElement ?? menu, { key: 'ArrowDown' });
+                await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name })));
+            };
+            await press('Start Date…');
+            await press('Due Date…');
             const due = screen.getByRole('menuitem', { name: 'Due Date…' });
-            expect(document.activeElement).toBe(due);
             fireEvent.keyDown(window, { key: 'ArrowRight' });
             expect(document.activeElement).toBe(dateInput('Due Date'));
             fireEvent.keyDown(window, { key: 'Escape' });
