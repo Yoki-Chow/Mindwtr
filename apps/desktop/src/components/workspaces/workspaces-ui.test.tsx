@@ -59,7 +59,7 @@ describe('SidebarWorkspaceSwitcher', () => {
         renderWithLanguage(<SidebarWorkspaceSwitcher />);
 
         const trigger = await screen.findByRole('button', { name: 'Workspace: Default' });
-        fireEvent.click(trigger);
+        fireEvent.pointerDown(trigger);
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Work' }));
 
         expect(await screen.findByText('Mindwtr restarts to open Work.')).toBeTruthy();
@@ -80,7 +80,7 @@ describe('SidebarWorkspaceSwitcher', () => {
         });
         try {
             renderWithLanguage(<SidebarWorkspaceSwitcher />);
-            fireEvent.click(await screen.findByRole('button', { name: 'Workspace: Default' }));
+            fireEvent.pointerDown(await screen.findByRole('button', { name: 'Workspace: Default' }));
             fireEvent.click(screen.getByRole('menuitemradio', { name: 'Work' }));
             fireEvent.click(await screen.findByRole('button', { name: 'Switch now' }));
 
@@ -100,11 +100,11 @@ describe('SidebarWorkspaceSwitcher', () => {
         renderWithLanguage(<SidebarWorkspaceSwitcher />);
         const trigger = await screen.findByRole('button', { name: 'Workspace: Default' });
 
-        fireEvent.click(trigger);
-        expectMenuArrowKeys(screen.getByRole('menu'));
+        fireEvent.keyDown(trigger, { key: 'Enter' });
+        await expectMenuArrowKeys(screen.getByRole('menu'));
         fireEvent.keyDown(screen.getByRole('menuitemradio', { name: 'Work' }), { key: 'Escape' });
+        await waitFor(() => expect(trigger).toHaveFocus());
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-        expect(trigger).toHaveFocus();
     });
 });
 

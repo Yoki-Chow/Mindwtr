@@ -2388,15 +2388,15 @@ describe('AgendaView', () => {
         expect(queryByRole('button', { name: 'Delete saved filter Desk' })).not.toBeInTheDocument();
 
         const menuTrigger = getByRole('button', { name: 'More options: Desk' });
-        fireEvent.click(menuTrigger);
+        fireEvent.keyDown(menuTrigger, { key: 'Enter' });
         const keyboardMenuItem = getByRole('menuitem', { name: 'Delete saved filter Desk' });
         expect(keyboardMenuItem).toHaveFocus();
-        expectMenuArrowKeys(getByRole('menu'));
+        await expectMenuArrowKeys(getByRole('menu'));
         fireEvent.keyDown(keyboardMenuItem, { key: 'Escape' });
+        await waitFor(() => expect(menuTrigger).toHaveFocus());
         expect(queryByRole('menuitem', { name: 'Delete saved filter Desk' })).not.toBeInTheDocument();
-        expect(menuTrigger).toHaveFocus();
 
-        fireEvent.click(menuTrigger);
+        fireEvent.pointerDown(menuTrigger);
         fireEvent.click(getByRole('menuitem', { name: 'Delete saved filter Desk' }));
         fireEvent.click(getByRole('button', { name: /^Cancel$/i }));
 
@@ -2406,7 +2406,7 @@ describe('AgendaView', () => {
         expect(useTaskStore.getState().settings.savedFilters?.[0]?.deletedAt).toBeUndefined();
         expect(getByRole('button', { name: 'Desk' })).toBeInTheDocument();
 
-        fireEvent.click(getByRole('button', { name: 'More options: Desk' }));
+        fireEvent.pointerDown(getByRole('button', { name: 'More options: Desk' }));
         fireEvent.click(getByRole('menuitem', { name: 'Delete saved filter Desk' }));
         fireEvent.click(getByRole('button', { name: /^Delete$/i }));
 
@@ -2427,14 +2427,14 @@ describe('AgendaView', () => {
         const { getByRole, queryByRole } = renderAgenda();
         const storedIds = () => useTaskStore.getState().settings.savedFilters?.map((filter) => filter.id);
 
-        fireEvent.click(getByRole('button', { name: 'More options: Desk' }));
+        fireEvent.keyDown(getByRole('button', { name: 'More options: Desk' }), { key: 'Enter' });
         expect(queryByRole('menuitem', { name: 'Move left' })).not.toBeInTheDocument();
         expect(getByRole('menuitem', { name: 'Move right' })).toHaveFocus();
         fireEvent.click(getByRole('menuitem', { name: 'Move right' }));
         await waitFor(() => expect(storedIds()).toEqual(['phone', 'desk', 'home']));
-        expect(getByRole('button', { name: 'More options: Desk' })).toHaveFocus();
+        await waitFor(() => expect(getByRole('button', { name: 'More options: Desk' })).toHaveFocus());
 
-        fireEvent.click(getByRole('button', { name: 'More options: Home' }));
+        fireEvent.keyDown(getByRole('button', { name: 'More options: Home' }), { key: 'Enter' });
         expect(queryByRole('menuitem', { name: 'Move right' })).not.toBeInTheDocument();
         fireEvent.click(getByRole('menuitem', { name: 'Move left' }));
         await waitFor(() => expect(storedIds()).toEqual(['phone', 'home', 'desk']));
@@ -2449,7 +2449,7 @@ describe('AgendaView', () => {
         useTaskStore.setState({ settings: { savedFilters: [desk, phone] } });
         const { getByRole } = renderAgenda();
 
-        fireEvent.click(getByRole('button', { name: 'More options: Desk' }));
+        fireEvent.pointerDown(getByRole('button', { name: 'More options: Desk' }));
         fireEvent.click(getByRole('menuitem', { name: 'Delete saved filter Desk' }));
 
         const deletedAt = '2026-02-28T13:00:00.000Z';

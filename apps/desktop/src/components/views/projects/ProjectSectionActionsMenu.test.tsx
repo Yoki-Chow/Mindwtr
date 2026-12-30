@@ -58,10 +58,10 @@ describe('ProjectSectionActionsMenu', () => {
         expect(actions.onDelete).toHaveBeenCalledTimes(1);
     });
 
-    it('steps through its enabled items with arrow keys', () => {
+    it('steps through its enabled items with arrow keys', async () => {
         renderMenu({ canMoveBack: false });
         openMenu();
-        expectMenuArrowKeys(screen.getByRole('menu'));
+        await expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
     it('offers the section Flow mode only when the menu is given one (#1429)', () => {

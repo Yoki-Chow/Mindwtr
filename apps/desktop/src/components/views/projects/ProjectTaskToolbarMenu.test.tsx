@@ -44,10 +44,10 @@ describe('ProjectTaskToolbarMenu', () => {
         expect(trigger).toHaveFocus();
     });
 
-    it('steps through its items with arrow keys', () => {
+    it('steps through its items with arrow keys', async () => {
         renderMenu();
         fireEvent.click(screen.getByRole('button', { name: 'More options: Tasks' }));
-        expectMenuArrowKeys(screen.getByRole('menu'));
+        await expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
     it('uses measured trigger and panel geometry to flip and constrain the menu', () => {

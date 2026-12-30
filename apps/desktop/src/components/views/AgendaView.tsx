@@ -1,6 +1,6 @@
 import { getProjectAccentColor } from '@mindwtr/core';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
     DndContext,
@@ -70,7 +70,6 @@ import { PromptModal } from '../PromptModal';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
 import { FocusStarIcon } from '../FocusStarIcon';
 import { useFutureStartRevealTick, useLocalDayKey } from '../../hooks/useLocalDayKey';
-import { useMenuKeyboard } from '../../hooks/use-menu-keyboard';
 
 const AGENDA_VIRTUALIZATION_THRESHOLD = 25;
 const AGENDA_ACTIVE_STATUSES: Task['status'][] = ['inbox', 'next', 'waiting', 'someday'];
@@ -169,53 +168,17 @@ function SavedFocusFilterChip({
     onMove: (filter: SavedFilter, direction: FocusFilterMoveDirection) => void;
     resolveText: (key: string, fallback: string) => string;
 }) {
-    const menuAnchorRef = useRef<HTMLDivElement | null>(null);
-    const menuButtonRef = useRef<HTMLButtonElement | null>(null);
-    const menuPanelRef = useRef<HTMLDivElement | null>(null);
     const [menuOpen, setMenuOpen] = useState(false);
-    const [menuStyle, setMenuStyle] = useState<CSSProperties>({ position: 'fixed', top: 0, left: 0 });
     const moreOptionsLabel = `${resolveText('taskEdit.moreOptions', 'More options')}: ${filter.name}`;
     const deleteLabel = `${resolveText('common.delete', 'Delete')} ${resolveText('savedFilters.label', 'saved filter')} ${filter.name}`;
 
-    useLayoutEffect(() => {
-        if (!menuOpen) return;
-        const place = () => {
-            const rect = menuAnchorRef.current?.getBoundingClientRect();
-            if (!rect) return;
-            const menuWidth = 176;
-            setMenuStyle({
-                position: 'fixed',
-                top: rect.bottom + 4,
-                left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
-            });
-        };
-        place();
-        window.addEventListener('resize', place);
-        window.addEventListener('scroll', place, true);
-        return () => {
-            window.removeEventListener('resize', place);
-            window.removeEventListener('scroll', place, true);
-        };
-    }, [menuOpen]);
-
-    useMenuKeyboard(menuOpen, menuPanelRef, () => {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
-    });
-
-    useEffect(() => {
-        if (!menuOpen) return;
-        const handlePointer = (event: Event) => {
-            const target = event.target as Node;
-            if (menuAnchorRef.current?.contains(target) || menuPanelRef.current?.contains(target)) return;
-            setMenuOpen(false);
-        };
-        window.addEventListener('mousedown', handlePointer);
-        return () => window.removeEventListener('mousedown', handlePointer);
-    }, [menuOpen]);
+    const menuClasses = (extra: string) => cn(
+        'flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+        extra,
+    );
 
     return (
-        <div ref={menuAnchorRef} className="inline-flex shrink-0 items-center">
+        <div className="inline-flex shrink-0 items-center">
             <button
                 type="button"
                 onClick={() => onApply(filter)}
@@ -230,82 +193,60 @@ function SavedFocusFilterChip({
                 {filter.icon && <span aria-hidden="true">{filter.icon}</span>}
                 <span className="truncate">{filter.name}</span>
             </button>
-            <button
-                ref={menuButtonRef}
-                type="button"
-                onClick={() => setMenuOpen((open) => !open)}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                aria-label={moreOptionsLabel}
-                title={moreOptionsLabel}
-                className={cn(
-                    'inline-flex h-[30px] w-8 shrink-0 items-center justify-center rounded-r-full border border-l-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-                    isActive
-                        ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
-                        : 'border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-            >
-                <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            {menuOpen && typeof document !== 'undefined' && createPortal(
-                <div
-                    ref={menuPanelRef}
-                    role="menu"
-                    aria-label={moreOptionsLabel}
-                    style={menuStyle}
-                    className="z-50 min-w-44 rounded-md border border-border bg-card p-1 shadow-lg"
-                    onKeyDown={(event) => {
-                        if (event.key !== 'Tab') return;
-                        setMenuOpen(false);
-                        menuButtonRef.current?.focus();
-                    }}
-                >
-                    {canMoveEarlier && (
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                                setMenuOpen(false);
-                                onMove(filter, 'earlier');
-                                menuButtonRef.current?.focus();
-                            }}
-                            className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                        >
-                            <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-                            <span>{resolveText('savedFilters.moveEarlier', 'Move left')}</span>
-                        </button>
-                    )}
-                    {canMoveLater && (
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                                setMenuOpen(false);
-                                onMove(filter, 'later');
-                                menuButtonRef.current?.focus();
-                            }}
-                            className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                        >
-                            <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-                            <span>{resolveText('savedFilters.moveLater', 'Move right')}</span>
-                        </button>
-                    )}
+            <DropdownMenu.Root modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
+                <DropdownMenu.Trigger asChild>
                     <button
                         type="button"
-                        role="menuitem"
-                        aria-label={deleteLabel}
-                        onClick={() => {
-                            setMenuOpen(false);
-                            void onDelete(filter);
-                        }}
-                        className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-destructive transition-colors hover:bg-muted focus:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        aria-label={moreOptionsLabel}
+                        title={moreOptionsLabel}
+                        className={cn(
+                            'inline-flex h-[30px] w-8 shrink-0 items-center justify-center rounded-r-full border border-l-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                            isActive
+                                ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
+                                : 'border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
+                        )}
                     >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        <span>{resolveText('common.delete', 'Delete')}</span>
+                        <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                </div>,
-                document.body,
-            )}
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                        aria-label={moreOptionsLabel}
+                        loop
+                        side="bottom"
+                        align="end"
+                        sideOffset={4}
+                        className="z-50 min-w-44 rounded-md border border-border bg-card p-1 shadow-lg"
+                    >
+                        {canMoveEarlier && (
+                            <DropdownMenu.Item
+                                onSelect={() => onMove(filter, 'earlier')}
+                                className={menuClasses('')}
+                            >
+                                <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+                                <span>{resolveText('savedFilters.moveEarlier', 'Move left')}</span>
+                            </DropdownMenu.Item>
+                        )}
+                        {canMoveLater && (
+                            <DropdownMenu.Item
+                                onSelect={() => onMove(filter, 'later')}
+                                className={menuClasses('')}
+                            >
+                                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+                                <span>{resolveText('savedFilters.moveLater', 'Move right')}</span>
+                            </DropdownMenu.Item>
+                        )}
+                        <DropdownMenu.Item
+                            aria-label={deleteLabel}
+                            onSelect={() => void onDelete(filter)}
+                            className={menuClasses('text-destructive')}
+                        >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            <span>{resolveText('common.delete', 'Delete')}</span>
+                        </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+            </DropdownMenu.Root>
         </div>
     );
 }

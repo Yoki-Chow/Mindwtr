@@ -100,7 +100,7 @@ describe('ProjectDetailsHeader', () => {
         }
     });
 
-    it('steps through the project actions menu with arrow keys', () => {
+    it('steps through the project actions menu with arrow keys', async () => {
         render(<ProjectDetailsHeader
             project={buildProject()} projectColor="#2563eb" isSequential={false}
             editTitle="Launch site" onEditTitleChange={vi.fn()} onCommitTitle={vi.fn()} onResetTitle={vi.fn()}
@@ -108,7 +108,7 @@ describe('ProjectDetailsHeader', () => {
             onArchive={vi.fn()} onReactivate={vi.fn()} onDelete={vi.fn()} t={t}
         />);
         openMenu();
-        expectMenuArrowKeys(screen.getByRole('menu'));
+        await expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
     it('keeps conversion visible with a reason when blocked', () => {

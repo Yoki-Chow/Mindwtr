@@ -314,10 +314,10 @@ function RemovableKeyboardSidebarHarness() {
 }
 
 describe('ProjectsSidebar', () => {
-    it('handles arrow keys in the project context menu', () => {
+    it('handles arrow keys in the project context menu', async () => {
         renderSidebarWithSpy();
         fireEvent.contextMenu(screen.getByText('Alpha'));
-        expectMenuArrowKeys(screen.getByRole('menu'));
+        await expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
     it('keeps the native tag filter quiet while making an active tag clear', () => {

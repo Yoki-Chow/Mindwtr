@@ -1,18 +1,17 @@
-import { fireEvent } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
 
-export function expectMenuArrowKeys(menu: HTMLElement): void {
+export async function expectMenuArrowKeys(menu: HTMLElement): Promise<void> {
     const items = Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)'));
-    const press = (key: string) => expect(fireEvent.keyDown(document.activeElement ?? document.body, { key })).toBe(false);
-    expect(items[0]).toHaveFocus();
-    items.forEach((_, index) => {
-        press('ArrowDown');
-        expect(items[(index + 1) % items.length]).toHaveFocus();
-    });
-    press('ArrowUp');
-    expect(items[items.length - 1]).toHaveFocus();
-    press('Home');
-    expect(items[0]).toHaveFocus();
-    press('End');
-    expect(items[items.length - 1]).toHaveFocus();
+    const press = async (key: string, expected: HTMLElement) => {
+        expect(fireEvent.keyDown(document.activeElement ?? document.body, { key })).toBe(false);
+        await waitFor(() => expect(expected).toHaveFocus());
+    };
+    await waitFor(() => expect(items[0]).toHaveFocus());
+    for (let index = 0; index < items.length; index++) {
+        await press('ArrowDown', items[(index + 1) % items.length]);
+    }
+    await press('ArrowUp', items[items.length - 1]);
+    await press('Home', items[0]);
+    await press('End', items[items.length - 1]);
 }

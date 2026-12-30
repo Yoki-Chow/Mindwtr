@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTaskStore } from '@mindwtr/core';
 
@@ -255,7 +255,7 @@ describe('ListHeader', () => {
     });
 
 
-    it('moves focus into the overflow menu and handles its arrow keys', () => {
+    it('moves focus into the overflow menu and handles its arrow keys', async () => {
         render(
             <ListHeader
                 title="Someday"
@@ -276,10 +276,10 @@ describe('ListHeader', () => {
             />
         );
         const trigger = screen.getByRole('button', { name: 'More options' });
-        fireEvent.click(trigger);
-        expectMenuArrowKeys(screen.getByRole('menu'));
+        fireEvent.keyDown(trigger, { key: 'Enter' });
+        await expectMenuArrowKeys(screen.getByRole('menu'));
         fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Escape' });
-        expect(trigger).toHaveFocus();
+        await waitFor(() => expect(trigger).toHaveFocus());
     });
 
     it('names the details button by its action without also claiming a pressed state', () => {

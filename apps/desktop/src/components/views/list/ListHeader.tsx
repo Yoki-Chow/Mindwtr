@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { CheckSquare, Filter, List, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { formatListItemCount, tFallback, type TaskSortBy } from '@mindwtr/core';
 import { FOCUS_AXES, type TaskListGroupBy } from './next-grouping';
@@ -6,7 +7,6 @@ import { ToolbarButton } from './list-toolbar';
 import { ViewControls } from './ViewControls';
 import { ViewHeaderActions } from './ViewHeaderActions';
 import { FocusModeFilterChip, useIsFocusMode } from './ViewChrome';
-import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 
 type ListHeaderProps = {
     title: string;
@@ -71,26 +71,10 @@ export function ListHeader({
 }: ListHeaderProps) {
     const isFocusMode = useIsFocusMode();
     const [overflowOpen, setOverflowOpen] = useState(false);
-    const overflowRef = useRef<HTMLDivElement | null>(null);
-    const overflowTriggerRef = useRef<HTMLButtonElement | null>(null);
     const moreOptionsLabel = tFallback(t, 'taskEdit.moreOptions', 'More options');
     const detailsLabel = showListDetails
         ? tFallback(t, 'list.hideDetails', 'Hide details')
         : tFallback(t, 'list.showDetails', 'Show details');
-
-    useMenuKeyboard(overflowOpen, overflowRef, () => {
-        setOverflowOpen(false);
-        overflowTriggerRef.current?.focus();
-    });
-
-    useEffect(() => {
-        if (!overflowOpen) return;
-        const handleMouseDown = (event: MouseEvent) => {
-            if (!overflowRef.current?.contains(event.target as Node)) setOverflowOpen(false);
-        };
-        window.addEventListener('mousedown', handleMouseDown);
-        return () => window.removeEventListener('mousedown', handleMouseDown);
-    }, [overflowOpen]);
 
     return (
         <header className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
@@ -174,35 +158,35 @@ export function ListHeader({
                         </ToolbarButton>
                     )}
                     {onNewSomedaySection && (
-                        <div ref={overflowRef} className="relative">
-                            <button
-                                ref={overflowTriggerRef}
-                                type="button"
-                                aria-label={moreOptionsLabel}
-                                aria-haspopup="menu"
-                                aria-expanded={overflowOpen}
-                                onClick={() => setOverflowOpen((open) => !open)}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                            >
-                                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                            {overflowOpen && (
-                                <div role="menu" aria-label={moreOptionsLabel} className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            setOverflowOpen(false);
-                                            onNewSomedaySection();
-                                        }}
+                        <DropdownMenu.Root modal={false} open={overflowOpen} onOpenChange={setOverflowOpen}>
+                            <DropdownMenu.Trigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label={moreOptionsLabel}
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                >
+                                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            </DropdownMenu.Trigger>
+                            <DropdownMenu.Portal>
+                                <DropdownMenu.Content
+                                    aria-label={moreOptionsLabel}
+                                    loop
+                                    side="bottom"
+                                    align="end"
+                                    sideOffset={8}
+                                    className="z-50 w-48 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                                >
+                                    <DropdownMenu.Item
+                                        onSelect={() => onNewSomedaySection()}
                                         className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted focus:outline-none focus:bg-muted"
                                     >
                                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                                         {tFallback(t, 'viewSections.add', 'New section…')}
-                                    </button>
-                                </div>
-                            )}
-                        </div>
+                                    </DropdownMenu.Item>
+                                </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
                     )}
                 </div>
             </ViewHeaderActions>

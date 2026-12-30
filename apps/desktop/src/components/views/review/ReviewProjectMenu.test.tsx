@@ -31,7 +31,7 @@ const areas: Area[] = [
 const stored = (id: string) => useTaskStore.getState()._allProjects.find((item) => item.id === id)!;
 const trigger = (title: string) => screen.getByRole('button', { name: `common.more: ${title}` });
 const openMenu = (title: string) => {
-    fireEvent.click(trigger(title));
+    fireEvent.keyDown(trigger(title), { key: 'Enter' });
     return screen.getByRole('menu');
 };
 const choose = (title: string, name: string) => fireEvent.click(within(openMenu(title)).getByRole('menuitem', { name }));
@@ -65,20 +65,20 @@ describe('project menu in the Projects step of Weekly Review (#1459)', () => {
         expect(onClose).not.toHaveBeenCalled();
     };
 
-    it('moves through the menu with the arrow keys, and Escape closes only the menu', () => {
+    it('moves through the menu with the arrow keys, and Escape closes only the menu', async () => {
         const menu = openMenu('Alpha');
-        expectMenuArrowKeys(menu);
+        await expectMenuArrowKeys(menu);
         fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        await waitFor(() => expect(trigger('Alpha')).toHaveFocus());
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-        expect(trigger('Alpha')).toHaveFocus();
         expectProjectsStep();
     });
 
-    it('closes the menu on Tab and stays in the review', () => {
+    it('keeps Tab inside the menu and stays in the review', () => {
         openMenu('Alpha');
         fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
-        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-        expect(trigger('Alpha')).toHaveFocus();
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        expect(document.activeElement!).not.toBe(trigger('Alpha'));
         expectProjectsStep();
     });
 
