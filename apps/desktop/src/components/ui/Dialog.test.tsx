@@ -32,9 +32,12 @@ const renderDialog = (props: Partial<DialogProps> = {}) => {
     return { ...utils, onClose };
 };
 
+const OPEN_CLICK_GUARD_MS = 250;
+
 const clickBackdrop = async (backdrop: HTMLElement) => {
     await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, OPEN_CLICK_GUARD_MS + 50));
     });
     fireEvent.pointerDown(backdrop);
     fireEvent.click(backdrop);
