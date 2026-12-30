@@ -75,3 +75,41 @@ export function useDropdownPosition({ open, containerRef, dropdownRef }: UseDrop
         listMaxHeight,
     };
 }
+
+type UseListMaxHeightOptions = {
+    open: boolean;
+    containerRef: RefObject<HTMLElement | null>;
+};
+
+// Radix Popover owns dropdown placement; this only clamps the scrollable
+// option list to the viewport space on the side the popover opens toward.
+export function useListMaxHeight({ open, containerRef }: UseListMaxHeightOptions) {
+    const [listMaxHeight, setListMaxHeight] = useState(192);
+
+    useLayoutEffect(() => {
+        if (!open) return;
+
+        const updateListHeight = () => {
+            const trigger = containerRef.current;
+            if (!trigger) return;
+            const triggerRect = trigger.getBoundingClientRect();
+            const spaceAbove = triggerRect.top - VIEWPORT_MARGIN_PX;
+            const spaceBelow = window.innerHeight - triggerRect.bottom - VIEWPORT_MARGIN_PX;
+            const openUpward = spaceBelow < MIN_DROPDOWN_SPACE && spaceAbove > spaceBelow;
+            const availableSpace = openUpward ? spaceAbove : spaceBelow;
+            setListMaxHeight(
+                Math.max(MIN_LIST_HEIGHT, Math.min(MAX_LIST_HEIGHT, Math.floor(availableSpace - DROPDOWN_CHROME_PX)))
+            );
+        };
+
+        updateListHeight();
+        window.addEventListener('resize', updateListHeight);
+        window.addEventListener('scroll', updateListHeight, true);
+        return () => {
+            window.removeEventListener('resize', updateListHeight);
+            window.removeEventListener('scroll', updateListHeight, true);
+        };
+    }, [open, containerRef]);
+
+    return listMaxHeight;
+}

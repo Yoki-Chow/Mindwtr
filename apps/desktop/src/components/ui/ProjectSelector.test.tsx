@@ -145,11 +145,13 @@ describe('ProjectSelector', () => {
 
         const dropdown = getByRole('listbox', { name: 'Select project' }).closest('[data-selector-dropdown="true"]');
         expect(dropdown).toHaveClass('z-[70]');
-        expect(dropdown?.parentElement).toBe(document.body);
-        expect(dropdown).toHaveStyle({ position: 'fixed' });
+        const wrapper = dropdown?.parentElement;
+        expect(wrapper).toHaveAttribute('data-radix-popper-content-wrapper');
+        expect(wrapper?.parentElement).toBe(document.body);
+        expect(wrapper).toHaveStyle({ position: 'fixed' });
     });
 
-    it('keeps the menu below the selector when compact vertical space is available', async () => {
+    it('clamps the option list height to the free space below the trigger', async () => {
         mockSelectorGeometry({
             dropdownHeight: 260,
             triggerBottom: 280,
@@ -172,17 +174,13 @@ describe('ProjectSelector', () => {
         const dropdown = listbox.closest('[data-selector-dropdown="true"]');
         await waitFor(() => {
             expect(listbox.querySelector('[style*="max-height"]')).toHaveStyle({ maxHeight: '148px' });
-            expect(dropdown).toHaveStyle({
-                position: 'fixed',
-                top: '284px',
-                bottom: 'auto',
-                left: '8px',
-                width: '320px',
-            });
+            const wrapper = dropdown?.parentElement;
+            expect(wrapper).toHaveAttribute('data-radix-popper-content-wrapper');
+            expect(wrapper?.parentElement).toBe(document.body);
         });
     });
 
-    it('opens above only when the minimum usable menu cannot fit below', async () => {
+    it('uses the space above the trigger when the space below cannot fit the menu', async () => {
         mockSelectorGeometry({
             dropdownHeight: 260,
             triggerBottom: 300,
@@ -202,16 +200,8 @@ describe('ProjectSelector', () => {
         fireEvent.click(getByRole('button', { name: 'Select project' }));
 
         const listbox = getByRole('listbox', { name: 'Select project' });
-        const dropdown = listbox.closest('[data-selector-dropdown="true"]');
         await waitFor(() => {
             expect(listbox.querySelector('[style*="max-height"]')).toHaveStyle({ maxHeight: '168px' });
-            expect(dropdown).toHaveStyle({
-                position: 'fixed',
-                top: 'auto',
-                bottom: '164px',
-                left: '8px',
-                width: '320px',
-            });
         });
     });
 

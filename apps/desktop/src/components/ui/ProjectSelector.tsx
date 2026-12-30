@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { getProjectChoiceState, groupProjectsForPicker, useTaskStore, type Project } from '@mindwtr/core';
 import { ChevronDown, Plus } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
-import { ModalPortal } from '../ModalPortal';
-import { useDropdownPosition } from './use-dropdown-position';
+import { useListMaxHeight } from './use-dropdown-position';
 
 interface ProjectSelectorProps {
     projects: Project[];
@@ -55,14 +55,12 @@ export function ProjectSelector({
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
-    const dropdownRef = useRef<HTMLDivElement>(null);
-    const triggerRef = useRef<HTMLButtonElement>(null);
-    const restoreFocusRef = useRef(false);
     const createPendingRef = useRef(false);
     const mountedRef = useRef(true);
     const [isCreating, setIsCreating] = useState(false);
     const [searchFocused, setSearchFocused] = useState(false);
     const optionIdPrefix = useId();
+    const listboxId = `${optionIdPrefix}-listbox`;
     const projectPool = allProjects ?? projects;
     const selected = projectPool.find((p) => p.id === value);
     const selectedLabel = leadingOption?.value === value
@@ -73,11 +71,7 @@ export function ProjectSelector({
     const hasSelectedLabel = Boolean(selected)
         || leadingOption?.value === value
         || (noProjectValue !== '' && value === noProjectValue);
-    const { fixedDropdownStyle, listMaxHeight } = useDropdownPosition({
-        open,
-        containerRef,
-        dropdownRef,
-    });
+    const listMaxHeight = useListMaxHeight({ open, containerRef });
 
     const normalizedQuery = query.trim().toLowerCase();
     const { filteredProjects, canCreate } = useMemo(
@@ -90,18 +84,6 @@ export function ProjectSelector({
     const filtered = useMemo(() => [...groups.active, ...groups.deferred], [groups]);
 
     useEffect(() => {
-        if (!open) return;
-        const handleClick = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (!containerRef.current?.contains(target) && !dropdownRef.current?.contains(target)) {
-                setOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClick);
-        return () => document.removeEventListener('mousedown', handleClick);
-    }, [open]);
-
-    useEffect(() => {
         mountedRef.current = true;
         return () => {
             mountedRef.current = false;
@@ -111,17 +93,10 @@ export function ProjectSelector({
     const closeDropdown = () => {
         setOpen(false);
         setQuery('');
-        restoreFocusRef.current = true;
     };
 
-    useEffect(() => {
-        if (open || disabled || !restoreFocusRef.current) return;
-        restoreFocusRef.current = false;
-        triggerRef.current?.focus();
-    }, [disabled, open]);
-
     const focusSelectableOption = (direction: 1 | -1) => {
-        const options = dropdownRef.current?.querySelectorAll<HTMLButtonElement>('[data-selector-option="true"]');
+        const options = document.getElementById(listboxId)?.querySelectorAll<HTMLButtonElement>('[data-selector-option="true"]');
         if (!options || options.length === 0) return;
         const list = Array.from(options);
         const index = list.findIndex((option) => option === document.activeElement);
@@ -134,12 +109,6 @@ export function ProjectSelector({
 
     const handleDropdownKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (isImeComposing(event)) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            closeDropdown();
-            return;
-        }
         if (event.key === 'ArrowDown') {
             event.preventDefault();
             event.stopPropagation();
@@ -265,43 +234,44 @@ export function ProjectSelector({
     );
 
     return (
-        <div ref={containerRef} className={cn('relative', className)} aria-busy={isCreating || undefined}>
-            <button
-                ref={triggerRef}
-                type="button"
-                onClick={() => setOpen((prev) => !prev)}
-                onKeyDown={(event) => {
-                    if (event.key === 'Escape' && open) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        closeDropdown();
-                        return;
-                    }
-                    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !open) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setOpen(true);
-                    }
-                }}
-                aria-label={ariaLabel}
-                disabled={disabled}
-                className={cn(
-                    'w-full flex items-center justify-between text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground',
-                    'disabled:cursor-not-allowed disabled:opacity-50',
-                    controlClassName,
-                )}
-                aria-haspopup="listbox"
-                aria-expanded={open}
-            >
-                <span className={cn('truncate', !hasSelectedLabel && 'text-muted-foreground/70')}>{selectedLabel}</span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-            </button>
-            {open && (
-                <ModalPortal>
-                    <div
-                        ref={dropdownRef}
+        <PopoverPrimitive.Root open={open} onOpenChange={(next) => {
+            if (next) {
+                setOpen(true);
+            } else {
+                closeDropdown();
+            }
+        }} modal={false}>
+            <div ref={containerRef} className={cn('relative', className)} aria-busy={isCreating || undefined}>
+                <PopoverPrimitive.Trigger asChild>
+                    <button
+                        type="button"
+                        onKeyDown={(event) => {
+                            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !open) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setOpen(true);
+                            }
+                        }}
+                        aria-label={ariaLabel}
+                        disabled={disabled}
+                        className={cn(
+                            'w-full flex items-center justify-between text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground',
+                            'disabled:cursor-not-allowed disabled:opacity-50',
+                            controlClassName,
+                        )}
+                        aria-haspopup="listbox"
+                        aria-expanded={open}
+                    >
+                        <span className={cn('truncate', !hasSelectedLabel && 'text-muted-foreground/70')}>{selectedLabel}</span>
+                        <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                    </button>
+                </PopoverPrimitive.Trigger>
+                <PopoverPrimitive.Portal>
+                    <PopoverPrimitive.Content
                         data-selector-dropdown="true"
-                        style={fixedDropdownStyle}
+                        sideOffset={4}
+                        collisionPadding={8}
+                        style={{ width: 'max-content', minWidth: 'max(240px, var(--radix-popover-trigger-width))' }}
                         className={cn(
                             'z-[70] rounded-md border border-border bg-popover text-popover-foreground shadow-lg p-1 text-xs',
                             menuClassName,
@@ -321,7 +291,7 @@ export function ProjectSelector({
                             aria-label={searchPlaceholder}
                             className="w-full mb-1 rounded border border-border bg-muted/40 px-2 py-1 text-[inherit]"
                         />
-                        <div role="listbox" aria-label={ariaLabel ?? placeholder}>
+                        <div role="listbox" id={listboxId} aria-label={ariaLabel ?? placeholder}>
                             {!searching && leadingButton}
                             {!searching && noneButton}
                             <div className="overflow-y-auto" style={{ maxHeight: listMaxHeight }}>
@@ -366,9 +336,9 @@ export function ProjectSelector({
                             {searching && leadingButton}
                             {searching && noneButton}
                         </div>
-                    </div>
-                </ModalPortal>
-            )}
-        </div>
+                    </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+            </div>
+        </PopoverPrimitive.Root>
     );
 }
