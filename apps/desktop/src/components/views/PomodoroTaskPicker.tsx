@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import type { Task } from '@mindwtr/core';
 import { ChevronDown, Timer } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
-import { ModalPortal } from '../ModalPortal';
-import { useDropdownPosition } from '../ui/use-dropdown-position';
+import { useListMaxHeight } from '../ui/use-dropdown-position';
 
 interface PomodoroTaskPickerProps {
     tasks: Task[];
@@ -30,12 +30,8 @@ export function PomodoroTaskPicker({
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
-    const dropdownRef = useRef<HTMLDivElement>(null);
-    const { fixedDropdownStyle, listMaxHeight } = useDropdownPosition({
-        open,
-        containerRef,
-        dropdownRef,
-    });
+    const listboxId = useId();
+    const listMaxHeight = useListMaxHeight({ open, containerRef });
 
     const selectedTask = selectedTaskId ? tasks.find((task) => task.id === selectedTaskId) : undefined;
     const normalizedQuery = query.trim().toLowerCase();
@@ -43,18 +39,6 @@ export function PomodoroTaskPicker({
         if (!normalizedQuery) return tasks;
         return tasks.filter((task) => task.title.toLowerCase().includes(normalizedQuery));
     }, [tasks, normalizedQuery]);
-
-    useEffect(() => {
-        if (!open) return;
-        const handleClick = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (!containerRef.current?.contains(target) && !dropdownRef.current?.contains(target)) {
-                setOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClick);
-        return () => document.removeEventListener('mousedown', handleClick);
-    }, [open]);
 
     const closeDropdown = () => {
         setOpen(false);
@@ -67,7 +51,7 @@ export function PomodoroTaskPicker({
     };
 
     const focusSelectableOption = (direction: 1 | -1) => {
-        const options = dropdownRef.current?.querySelectorAll<HTMLButtonElement>('[data-picker-option="true"]');
+        const options = document.getElementById(listboxId)?.querySelectorAll<HTMLButtonElement>('[data-picker-option="true"]');
         if (!options || options.length === 0) return;
         const list = Array.from(options);
         const active = document.activeElement as HTMLElement | null;
@@ -79,11 +63,6 @@ export function PomodoroTaskPicker({
 
     const handleDropdownKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (isImeComposing(event)) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            closeDropdown();
-            return;
-        }
         if (event.key === 'ArrowDown') {
             event.preventDefault();
             focusSelectableOption(1);
@@ -104,34 +83,32 @@ export function PomodoroTaskPicker({
     };
 
     return (
-        <div ref={containerRef} className="relative flex-1 min-w-0">
-            <button
-                type="button"
-                onClick={() => setOpen((prev) => !prev)}
-                onKeyDown={(event) => {
-                    if (event.key === 'Escape' && open) {
-                        event.preventDefault();
-                        closeDropdown();
-                    }
-                }}
-                aria-label={label}
-                aria-haspopup="listbox"
-                aria-expanded={open}
-                className="w-full flex items-center justify-between gap-2 text-sm bg-background border border-border rounded px-3 py-2 text-foreground"
-            >
-                <span className="flex items-center gap-1.5 min-w-0">
-                    {!selectedTask && <Timer className="w-3.5 h-3.5 opacity-70 shrink-0" />}
-                    <span className={cn('truncate', !selectedTask && 'text-muted-foreground')}>
-                        {selectedTask?.title ?? timerOnlyLabel}
-                    </span>
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-70 shrink-0" />
-            </button>
-            {open && (
-                <ModalPortal>
-                    <div
-                        ref={dropdownRef}
-                        style={fixedDropdownStyle}
+        <PopoverPrimitive.Root open={open} onOpenChange={setOpen} modal={false}>
+            <div ref={containerRef} className="relative flex-1 min-w-0">
+                <PopoverPrimitive.Trigger asChild>
+                    <button
+                        type="button"
+                        aria-label={label}
+                        aria-haspopup="listbox"
+                        aria-expanded={open}
+                        className="w-full flex items-center justify-between gap-2 text-sm bg-background border border-border rounded px-3 py-2 text-foreground"
+                    >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                            {!selectedTask && <Timer className="w-3.5 h-3.5 opacity-70 shrink-0" />}
+                            <span className={cn('truncate', !selectedTask && 'text-muted-foreground')}>
+                                {selectedTask?.title ?? timerOnlyLabel}
+                            </span>
+                        </span>
+                        <ChevronDown className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                    </button>
+                </PopoverPrimitive.Trigger>
+                <PopoverPrimitive.Portal>
+                    <PopoverPrimitive.Content
+                        sideOffset={4}
+                        collisionPadding={8}
+                        onOpenAutoFocus={(event) => event.preventDefault()}
+                        onCloseAutoFocus={(event) => event.preventDefault()}
+                        style={{ width: 'max(240px, var(--radix-popover-trigger-width))' }}
                         className="z-[70] rounded-md border border-border bg-popover text-popover-foreground shadow-lg p-1 text-sm"
                         onKeyDown={handleDropdownKeyDown}
                     >
@@ -144,7 +121,7 @@ export function PomodoroTaskPicker({
                             aria-label={searchPlaceholder}
                             className="w-full mb-1 rounded border border-border bg-muted/40 px-2 py-1 text-[inherit]"
                         />
-                        <div role="listbox" aria-label={label}>
+                        <div role="listbox" id={listboxId} aria-label={label}>
                             <button
                                 type="button"
                                 data-picker-option="true"
@@ -183,9 +160,9 @@ export function PomodoroTaskPicker({
                                 )}
                             </div>
                         </div>
-                    </div>
-                </ModalPortal>
-            )}
-        </div>
+                    </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+            </div>
+        </PopoverPrimitive.Root>
     );
 }
